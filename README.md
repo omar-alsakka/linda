@@ -7,10 +7,23 @@ This project was generated using [Angular CLI](https://github.com/angular/angula
 To start a local development server, run:
 
 ```bash
-ng serve
+npm run dev
 ```
 
 Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
+
+## Gemini API and deployment
+
+Gemini requests are sent through the included Node server. Set `GEMINI_API_KEY` as a secret environment variable in the hosting provider's server settings. Do not put the key in Angular files, browser storage, or a committed `.env` file. The designer uses the shared server-side key and does not need to receive it.
+
+Build and run the production server with:
+
+```bash
+npm run build
+npm start
+```
+
+The server listens on `PORT` (default `3000`) and serves the Angular build along with `/api/gemini`. Deploy this as a Node.js service that supports environment variables and a persistent server process; static-only hosting cannot safely keep the Gemini key private. Protect the Gemini key with API restrictions and usage limits in Google AI Studio/Google Cloud because all visitors share its quota and billing.
 
 ## Code scaffolding
 

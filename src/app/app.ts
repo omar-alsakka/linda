@@ -49,9 +49,7 @@ type SavedProject = { json: string; width: number; height: number };
             <div class="ai-assistant">
               <p>اكتب وصف التصميم وسيقترح لك عنواناً ونصاً وألواناً ويجهزها على اللوحة.</p>
               <textarea rows="3" aria-label="وصف التصميم المطلوب" placeholder="مثال: إعلان افتتاح مقهى بألوان دافئة وأسلوب أنيق" [value]="aiPrompt" (input)="aiPrompt = $any($event.target).value"></textarea>
-              <label class="field-label">مفتاح Gemini API <span class="subtle">يُحفظ على هذا الجهاز</span></label>
-              <input class="ai-key" type="password" autocomplete="off" placeholder="AIza..." [value]="aiApiKey" (input)="updateAiApiKey($event)">
-              <small class="ai-note">يُحفظ المفتاح في تخزين هذا المتصفح لاستخدامه تلقائياً. لا تشارك هذا الجهاز إذا كان يستخدم مفتاحك.</small>
+               <small class="ai-note">يستخدم الموقع Gemini بشكل مشترك. المفتاح محفوظ على الخادم ولا يظهر في هذا المتصفح.</small>
               <button class="secondary-button ai-button" [disabled]="aiBusy" (click)="generateDesignWithAI()">{{ aiBusy ? 'جارٍ إنشاء التصميم…' : '✦ أنشئ اقتراحاً بالذكاء الاصطناعي' }}</button>
             </div>
            <div class="panel-heading assets-heading"><span>ملصقات تجريبية</span><span class="sample-tag">عينات</span></div>
@@ -105,7 +103,6 @@ export class App implements AfterViewInit, OnDestroy {
   brandName = localStorage.getItem('la-luna-brand-name') || '';
   brandColor = localStorage.getItem('la-luna-brand-color') || '#d9b574';
   aiPrompt = '';
-  aiApiKey = localStorage.getItem('la-luna-gemini-api-key') || '';
   aiBusy = false;
   selected: FabricObject | null = null;
   selectedText = '';
@@ -145,6 +142,7 @@ export class App implements AfterViewInit, OnDestroy {
   };
 
   async ngAfterViewInit() {
+    localStorage.removeItem('la-luna-gemini-api-key');
     document.documentElement.classList.toggle('light-theme', this.lightMode);
     this.canvas = new Canvas(this.canvasEl.nativeElement, { width: this.width, height: this.height, backgroundColor: '#fffaf1', selection: true, preserveObjectStacking: true });
     this.canvas.on('selection:created', () => this.syncSelection());
@@ -214,24 +212,20 @@ export class App implements AfterViewInit, OnDestroy {
   applyStyle(style: string) { for (const object of this.canvas.getObjects()) if (object instanceof IText) { object.set({ fontFamily: style === 'luxury' ? 'Georgia' : style === 'playful' ? 'Tajawal' : 'Cairo', fontWeight: style === 'minimal' ? 'normal' : 'bold', charSpacing: style === 'luxury' ? 35 : 0 }); } this.canvas.requestRenderAll(); this.changed(); }
   updateBrandName(event: Event) { this.brandName = (event.target as HTMLInputElement).value; localStorage.setItem('la-luna-brand-name', this.brandName); }
   updateBrandColor(event: Event) { this.brandColor = (event.target as HTMLInputElement).value; localStorage.setItem('la-luna-brand-color', this.brandColor); }
-  updateAiApiKey(event: Event) { this.aiApiKey = (event.target as HTMLInputElement).value; localStorage.setItem('la-luna-gemini-api-key', this.aiApiKey); }
   addBrandName() { if (!this.brandName.trim()) { this.toast('اكتب اسم النشاط أولاً ليُحفظ ضمن الهوية.'); return; } const object = new IText(this.brandName.trim(), { left: this.width / 2, top: this.height * 0.82, originX: 'center', originY: 'center', width: this.width * 0.76, fontFamily: 'Cairo', fontSize: 36, fill: this.brandColor, textAlign: 'center', direction: 'rtl' }); this.canvas.add(object); this.canvas.setActiveObject(object); this.changed(); }
   async generateDesignWithAI() {
-    if (!this.aiApiKey.trim()) { this.toast('أدخل مفتاح Gemini API لتفعيل إنشاء التصميم بالذكاء الاصطناعي.'); return; }
     if (!this.aiPrompt.trim()) { this.toast('اكتب وصفاً للتصميم الذي تريده أولاً.'); return; }
     this.aiBusy = true;
     try {
-      const response = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent', {
+      const response = await fetch('/api/gemini', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': this.aiApiKey.trim() },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          systemInstruction: { parts: [{ text: 'Create a polished social media graphic concept for an Arabic-speaking small business. Reply only with valid JSON, no markdown, with keys title (Arabic, concise, may contain newline), subtitle (Arabic, concise), background, foreground, accent (hex colors). Ensure strong contrast and tasteful harmonious colors.' }] },
-          contents: [{ parts: [{ text: this.aiPrompt.trim() }] }],
-          generationConfig: { responseMimeType: 'application/json', responseSchema: { type: 'OBJECT', properties: { title: { type: 'STRING' }, subtitle: { type: 'STRING' }, background: { type: 'STRING' }, foreground: { type: 'STRING' }, accent: { type: 'STRING' } }, required: ['title', 'subtitle', 'background', 'foreground', 'accent'] } }
+          prompt: this.aiPrompt.trim()
         })
       });
       if (!response.ok) {
-        if (response.status === 400 || response.status === 403 || response.status === 401) throw new Error('تعذر التحقق من مفتاح Gemini أو صلاحية Gemini API. تحقق من المفتاح في Google AI Studio.');
+        if (response.status === 503) throw new Error('خدمة Gemini غير مهيأة على الخادم بعد.');
         if (response.status === 429) throw new Error('تم تجاوز حد استخدام Gemini. تحقق من الحصة أو الفوترة في حساب Google AI Studio.');
         throw new Error(`تعذر الاتصال بخدمة Gemini (${response.status}).`);
       }
@@ -263,7 +257,7 @@ export class App implements AfterViewInit, OnDestroy {
       this.changed();
       this.toast('جهّز الذكاء الاصطناعي اقتراحك. عدّل النصوص والألوان من لوحة الخصائص.');
     } catch (error) {
-      this.toast(error instanceof Error ? error.message : 'تعذر إنشاء التصميم. تحقق من اتصال الإنترنت ومفتاح API.');
+      this.toast(error instanceof Error ? error.message : 'تعذر إنشاء التصميم. تحقق من اتصال الإنترنت.');
     } finally { this.aiBusy = false; }
   }
   fitSelectedImage() { if (!(this.selected instanceof FabricImage)) return; const scale = Math.max(this.width / (this.selected.width || 1), this.height / (this.selected.height || 1)); this.selected.set({ left: (this.width - (this.selected.width || 1) * scale) / 2, top: (this.height - (this.selected.height || 1) * scale) / 2, scaleX: scale, scaleY: scale }); this.selected.setCoords(); this.canvas.requestRenderAll(); this.changed(); }
