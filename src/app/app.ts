@@ -1,5 +1,5 @@
 import { AfterViewInit, Component, ElementRef, OnDestroy, ViewChild } from '@angular/core';
-import { Canvas, Circle, FabricImage, FabricObject, IText, Line, PencilBrush, Point, Rect, Triangle } from 'fabric';
+import { Canvas, Circle, FabricImage, FabricObject, IText, Line, PencilBrush, Point, Rect, Shadow, Triangle, filters, loadSVGFromString, util } from 'fabric';
 import { openDB, IDBPDatabase } from 'idb';
 
 type SavedProject = { json: string; width: number; height: number };
@@ -16,7 +16,7 @@ type SavedProject = { json: string; width: number; height: number };
           <button class="icon-button" aria-label="تراجع" title="تراجع" (click)="undo()" [disabled]="historyIndex <= 0">↶</button>
           <button class="icon-button" aria-label="إعادة" title="إعادة" (click)="redo()" [disabled]="historyIndex >= history.length - 1">↷</button>
           <span class="divider"></span>
-          <select aria-label="مقاس التصميم" (change)="changeSize($event)"><option value="square">منشور مربع · 1080 × 1080</option><option value="story">قصة · 1080 × 1920</option></select>
+           <select aria-label="مقاس التصميم" (change)="changeSize($event)"><option value="square">منشور مربع · 1080 × 1080</option><option value="portrait">منشور طولي · 1080 × 1350</option><option value="story">قصة · 1080 × 1920</option></select>
           <button class="export-button" (click)="exportPng()"><span>↓</span> تصدير PNG</button>
         </div>
       </header>
@@ -34,7 +34,11 @@ type SavedProject = { json: string; width: number; height: number };
           <input #imageInput type="file" accept="image/*" hidden (change)="addImage($event)">
           <div class="panel-heading assets-heading"><span>عناصر La Luna</span><span class="sample-tag">عينة</span></div>
           <div class="asset-card" (click)="addLogo()" tabindex="0" role="button"><div class="asset-preview"><span class="moon">☾</span> LA LUNA</div><div><b>شعار نصي</b><small>عنصر تجريبي قابل للاستبدال</small></div><span class="add-mark">+</span></div>
-          <div class="asset-card" (click)="addStar()" tabindex="0" role="button"><div class="star-preview">✳</div><div><b>زخرفة لونا</b><small>SVG تجريبية شفافة</small></div><span class="add-mark">+</span></div>
+           <div class="asset-card" (click)="addStar()" tabindex="0" role="button"><div class="star-preview">✳</div><div><b>زخرفة لونا</b><small>SVG تجريبية شفافة</small></div><span class="add-mark">+</span></div>
+           <div class="panel-heading assets-heading"><span>قوالب قابلة للتعديل</span><span class="sample-tag">٣ عينات</span></div>
+           <select class="wide-select template-select" aria-label="اختر قالباً" (change)="applyTemplate($event)"><option value="">اختر قالباً...</option><option value="hiring">إعلان توظيف</option><option value="project">تحديث مشروع</option><option value="opening">قريباً الافتتاح</option></select>
+           <div class="panel-heading assets-heading"><span>ملصقات تجريبية</span><span class="sample-tag">عينات</span></div>
+           <div class="sticker-grid"><button (click)="addSticker('worker')">عامل بناء<small>SVG</small></button><button (click)="addSticker('coffee')">كوب قهوة<small>SVG</small></button><button (click)="addSticker('pastry')">حلوى<small>SVG</small></button><button (click)="addSticker('warning')">تحذير<small>SVG</small></button><button (click)="addSticker('arrow')">سهم تنبيه<small>SVG</small></button></div>
           <div class="panel-footer"><span class="footer-orbit">◌</span><span>ملفاتك تبقى على جهازك</span></div>
         </aside>
 
@@ -49,17 +53,19 @@ type SavedProject = { json: string; width: number; height: number };
             @if (selected) {
               <label class="field-label">النص</label><textarea rows="2" [value]="selectedText" (input)="updateText($event)" placeholder="اكتب النص هنا"></textarea>
               <label class="field-label">لون العنصر</label><div class="color-row"><input type="color" [value]="selectedColor" (input)="updateColor($event)"><span>{{ selectedColor }}</span><button (click)="updateColorValue('#d9b574')">ذهبي</button></div>
-              @if (isTextSelected) {<label class="field-label">حجم الخط <b>{{ selectedFontSize }} px</b></label><input class="range" type="range" min="16" max="100" [value]="selectedFontSize" (input)="updateFontSize($event)"><label class="field-label">نوع الخط</label><select class="wide-select" (change)="updateFont($event)"><option value="Tahoma">Tahoma — احتياطي محلي</option><option value="Arial">Arial</option><option value="Georgia">Georgia</option></select><div class="align-row"><button aria-label="محاذاة يمين" (click)="alignText('right')">≡</button><button aria-label="توسيط" (click)="alignText('center')">☰</button><button aria-label="محاذاة يسار" (click)="alignText('left')">≡</button><button [class.active]="isBold" (click)="toggleBold()"><b>B</b></button></div>}
+              @if (isTextSelected) {<label class="field-label">حجم الخط <b>{{ selectedFontSize }} px</b></label><input class="range" type="range" min="16" max="160" [value]="selectedFontSize" (input)="updateFontSize($event)"><label class="field-label">نوع الخط</label><select class="wide-select" [value]="selectedFontFamily" (change)="updateFont($event)"><option value="Cairo">Cairo</option><option value="Tajawal">Tajawal</option><option value="Tahoma">Tahoma</option><option value="Arial">Arial</option></select><div class="align-row"><button aria-label="محاذاة يمين" (click)="alignText('right')">≡</button><button aria-label="توسيط" (click)="alignText('center')">☰</button><button aria-label="محاذاة يسار" (click)="alignText('left')">≡</button><button [class.active]="isBold" (click)="toggleBold()"><b>B</b></button></div><label class="field-label">تباعد الأسطر</label><input class="range" type="range" min="0.8" max="2" step="0.1" [value]="selectedLineHeight" (input)="updateLineHeight($event)"><label class="field-label">حد النص</label><div class="color-row"><input type="color" [value]="selectedStroke" (input)="updateTextStroke($event)"><span>لون الحد</span><input aria-label="سماكة الحد" type="range" min="0" max="12" step="1" [value]="selectedStrokeWidth" (input)="updateTextStrokeWidth($event)"></div><label class="check-row"><input type="checkbox" [checked]="hasTextShadow" (change)="toggleTextShadow($event)"> ظل للنص</label><label class="check-row"><input type="checkbox" [checked]="hasTextBackground" (change)="toggleTextBackground($event)"> خلفية شفافة للنص</label>}
+              @if (isImageSelected) {<div class="panel-heading assets-heading"><span>تحرير الصورة</span></div><button class="secondary-button" (click)="fitSelectedImage()">ملاءمة الصورة للكانفاس</button><label class="field-label">تعتيم الصورة <b>{{ (imageBrightness * 100).toFixed(0) }}%</b></label><input class="range" type="range" min="0.25" max="1.5" step="0.05" [value]="imageBrightness" (input)="setImageBrightness($event)"><label class="field-label">تغبيش الصورة <b>{{ imageBlur }}</b></label><input class="range" type="range" min="0" max="0.2" step="0.01" [value]="imageBlur" (input)="setImageBlur($event)"><button class="secondary-button" (click)="addTextBackdrop()">إضافة طبقة شفافة خلف النص</button>}
               <label class="field-label">الشفافية <b>{{ (selectedOpacity * 100).toFixed(0) }}%</b></label><input class="range" type="range" min="0.1" max="1" step="0.05" [value]="selectedOpacity" (input)="updateOpacity($event)">
               <div class="field-label">الموضع <span class="subtle">بكسل</span></div><div class="position-row"><label>X<input type="number" [value]="selected.left || 0" (change)="updatePosition('left',$event)"></label><label>Y<input type="number" [value]="selected.top || 0" (change)="updatePosition('top',$event)"></label></div>
               <button class="delete-button" (click)="deleteSelected()">⌫ <span>حذف العنصر</span></button>
             } @else {
               <div class="empty-inspector"><div>✳</div><b>ابدأ بتصميمك</b><p>اختر عنصراً على اللوحة لتعديل خصائصه، أو أضف نصاً وشكلاً من الأدوات.</p></div>
+              <button class="secondary-button" (click)="imageInput.click()">تحميل صورة للخلفية</button>
               <label class="field-label">خلفية التصميم</label><div class="swatches"><button style="--swatch:#fffaf1" aria-label="خلفية عاجية" (click)="setBackground('#fffaf1')"></button><button style="--swatch:#f2e7d5" aria-label="خلفية رملية" (click)="setBackground('#f2e7d5')"></button><button style="--swatch:#20211f" aria-label="خلفية داكنة" (click)="setBackground('#20211f')"></button><button style="--swatch:#e5bfc4" aria-label="خلفية وردية" (click)="setBackground('#e5bfc4')"></button><input type="color" aria-label="لون خلفية مخصص" (input)="setBackgroundInput($event)"></div>
               <div class="hint-box"><span>✦</span><p>كل عنصر في تصميمك قابل للتحريك والتعديل. جرّب إضافة نص للبدء.</p></div>
             }
           </section>
-          <section class="panel layers-panel"><div class="panel-heading"><span>الطبقات</span><span class="layer-count">{{ layers.length }}</span></div>@if (layers.length) {<div class="layers-list">@for (item of layers; track item.id) {<div class="layer-row" [class.selected-layer]="item.object === selected" (click)="selectLayer(item.object)"><span class="layer-thumb">{{ item.kind }}</span><span class="layer-name">{{ item.name }}</span><button aria-label="تقديم للأمام" title="تقديم للأمام" (click)="$event.stopPropagation();moveLayer(item.object, true)">↑</button><button aria-label="إرسال للخلف" title="إرسال للخلف" (click)="$event.stopPropagation();moveLayer(item.object, false)">↓</button><button [attr.aria-label]="item.object.visible ? 'إخفاء' : 'إظهار'" (click)="$event.stopPropagation();toggleVisible(item.object)">{{ item.object.visible ? '◉' : '○' }}</button><button [attr.aria-label]="item.object.selectable ? 'قفل' : 'فتح'" (click)="$event.stopPropagation();toggleLock(item.object)">{{ item.object.selectable ? '◇' : '◆' }}</button></div>}</div>} @else {<p class="empty-layers">ستظهر العناصر التي تضيفها هنا</p>}</section>
+           <section class="panel layers-panel"><div class="panel-heading"><span>الطبقات</span><span class="layer-count">{{ layers.length }}</span></div>@if (layers.length) {<div class="layers-list">@for (item of layers; track item.id) {<div class="layer-row" [class.selected-layer]="item.object === selected" (click)="selectLayer(item.object)"><span class="layer-thumb">{{ item.kind }}</span><span class="layer-name">{{ item.name }}</span><button aria-label="إعادة تسمية" title="إعادة تسمية" (click)="$event.stopPropagation();renameLayer(item.object)">✎</button><button aria-label="تقديم للأمام" title="تقديم للأمام" (click)="$event.stopPropagation();moveLayer(item.object, true)">↑</button><button aria-label="إرسال للخلف" title="إرسال للخلف" (click)="$event.stopPropagation();moveLayer(item.object, false)">↓</button><button [attr.aria-label]="item.object.visible ? 'إخفاء' : 'إظهار'" (click)="$event.stopPropagation();toggleVisible(item.object)">{{ item.object.visible ? '◉' : '○' }}</button><button [attr.aria-label]="item.object.selectable ? 'قفل' : 'فتح'" (click)="$event.stopPropagation();toggleLock(item.object)">{{ item.object.selectable ? '◇' : '◆' }}</button></div>}</div>} @else {<p class="empty-layers">ستظهر العناصر التي تضيفها هنا</p>}</section>
         </aside>
       </section>
       @if (notice) {<div class="toast" role="status">{{ notice }}</div>}
@@ -81,8 +87,17 @@ export class App implements AfterViewInit, OnDestroy {
   selectedText = '';
   selectedColor = '#24231f';
   selectedFontSize = 32;
+  selectedFontFamily = 'Cairo';
+  selectedLineHeight = 1.16;
+  selectedStroke = '#ffffff';
+  selectedStrokeWidth = 0;
+  imageBrightness = 1;
+  imageBlur = 0;
   selectedOpacity = 1;
   isTextSelected = false;
+  get hasTextShadow() { return this.selected instanceof IText && !!this.selected.shadow; }
+  get hasTextBackground() { return this.selected instanceof IText && this.selected.textBackgroundColor !== ''; }
+  get isImageSelected() { return this.selected instanceof FabricImage; }
   get isBold() { return this.selected instanceof IText && this.selected.fontWeight === 'bold'; }
   drawing = false;
   notice = '';
@@ -94,6 +109,7 @@ export class App implements AfterViewInit, OnDestroy {
   private noticeTimer?: ReturnType<typeof setTimeout>;
   private restoring = false;
   private snapGuides: Line[] = [];
+  private readonly layerNames = new WeakMap<FabricObject, string>();
   private resizeObserver?: ResizeObserver;
   private readonly onKeyDown = (event: KeyboardEvent) => {
     if (event.ctrlKey && event.key.toLowerCase() === 'z') { event.preventDefault(); event.shiftKey ? this.redo() : this.undo(); }
@@ -124,14 +140,42 @@ export class App implements AfterViewInit, OnDestroy {
   zoom(delta: number) { this.zoomLevel = Math.max(0.15, Math.min(1.2, this.zoomLevel + delta)); this.setDisplaySize(); }
   wheelZoom(event: WheelEvent) { if (event.ctrlKey) { event.preventDefault(); this.zoom(event.deltaY < 0 ? 0.05 : -0.05); } }
   private setDisplaySize() { this.displayWidth = Math.round(this.width * this.zoomLevel); this.displayHeight = Math.round(this.height * this.zoomLevel); }
-  changeSize(event: Event) { const story = (event.target as HTMLSelectElement).value === 'story'; this.width = 1080; this.height = story ? 1920 : 1080; this.canvas.setDimensions({ width: this.width, height: this.height }); this.fitCanvas(); this.changed(); }
+  changeSize(event: Event) { const size = (event.target as HTMLSelectElement).value; this.width = 1080; this.height = size === 'story' ? 1920 : size === 'portrait' ? 1350 : 1080; this.canvas.setDimensions({ width: this.width, height: this.height }); this.fitCanvas(); this.changed(); }
   selectTool(_tool: string) { this.canvas.isDrawingMode = false; this.drawing = false; this.canvas.selection = true; }
   addText(text: string, style: 'heading' | 'body' = 'body') { const obj = new IText(text, { left: this.width / 2 - 180, top: this.height / 2 - 30, width: 360, fontFamily: 'Tahoma', fontSize: style === 'heading' ? 64 : 32, fontWeight: style === 'heading' ? 'bold' : 'normal', fill: '#292722', textAlign: 'center', direction: 'rtl', originX: 'left', originY: 'top' }); this.canvas.add(obj); this.canvas.setActiveObject(obj); this.canvas.requestRenderAll(); this.changed(); }
   addShape(shape: string) { let object: FabricObject; if (shape === 'circle') object = new Circle({ radius: 90, fill: '#d9b574', left: this.width / 2 - 90, top: this.height / 2 - 90 }); else if (shape === 'line') { const line = new Line([0, 0, 220, 0], { stroke: '#292722', strokeWidth: 6, left: this.width / 2 - 110, top: this.height / 2 }); this.canvas.add(line); const arrow = new Triangle({ width: 22, height: 24, fill: '#292722', angle: 90, left: this.width / 2 + 95, top: this.height / 2 - 11 }); this.canvas.add(arrow); this.canvas.setActiveObject(line); this.changed(); return; } else object = new Rect({ width: 250, height: 150, rx: 12, ry: 12, fill: '#d9b574', left: this.width / 2 - 125, top: this.height / 2 - 75 }); this.canvas.add(object); this.canvas.setActiveObject(object); this.canvas.requestRenderAll(); this.changed(); }
   toggleDrawing() { this.drawing = !this.drawing; this.canvas.isDrawingMode = this.drawing; this.canvas.selection = !this.drawing; if (this.drawing) { this.canvas.freeDrawingBrush = new PencilBrush(this.canvas); this.canvas.freeDrawingBrush.width = 8; this.canvas.freeDrawingBrush.color = '#a98148'; } }
-  async addImage(event: Event) { const input = event.target as HTMLInputElement; const file = input.files?.[0]; if (!file) return; if (file.size > 12 * 1024 * 1024) { this.toast('الصورة كبيرة جداً. صغّرها إلى أقل من 12 ميغابايت قبل الإضافة.'); input.value = ''; return; } try { const src = await new Promise<string>((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(reader.result as string); reader.onerror = reject; reader.readAsDataURL(file); }); const image = await FabricImage.fromURL(src); const scale = Math.min(500 / (image.width || 1), 500 / (image.height || 1), 1); image.scale(scale); image.set({ left: this.width / 2 - (image.getScaledWidth() / 2), top: this.height / 2 - (image.getScaledHeight() / 2) }); this.canvas.add(image); this.canvas.setActiveObject(image); this.changed(); } catch { this.toast('تعذر تحميل الصورة المحددة.'); } input.value = ''; }
+  async addImage(event: Event) { const input = event.target as HTMLInputElement; const file = input.files?.[0]; if (!file) return; if (file.size > 12 * 1024 * 1024) { this.toast('الصورة كبيرة جداً. صغّرها إلى أقل من 12 ميغابايت قبل الإضافة.'); input.value = ''; return; } try { const src = await new Promise<string>((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(reader.result as string); reader.onerror = reject; reader.readAsDataURL(file); }); const image = await FabricImage.fromURL(src); const scale = Math.max(this.width / (image.width || 1), this.height / (image.height || 1)); image.set({ left: (this.width - (image.width || 1) * scale) / 2, top: (this.height - (image.height || 1) * scale) / 2, scaleX: scale, scaleY: scale }); this.canvas.add(image); this.canvas.sendObjectToBack(image); this.canvas.setActiveObject(image); this.imageBrightness = 1; this.imageBlur = 0; this.changed(); } catch { this.toast('تعذر تحميل الصورة المحددة.'); } input.value = ''; }
   addLogo() { const logo = new IText('☾ LA LUNA', { left: this.width / 2 - 160, top: this.height / 2 - 35, fontFamily: 'Georgia', fontSize: 48, fill: '#a98148', charSpacing: 150, fontWeight: 'bold' }); this.canvas.add(logo); this.canvas.setActiveObject(logo); this.changed(); }
   addStar() { const star = new IText('✳', { left: this.width / 2 - 60, top: this.height / 2 - 80, fontSize: 120, fill: '#d9b574', fontFamily: 'Arial' }); this.canvas.add(star); this.canvas.setActiveObject(star); this.changed(); }
+  async addSticker(kind: string) {
+    const artwork: Record<string, string> = {
+      worker: '<circle cx="50" cy="26" r="13"/><path d="M30 25h40l-5-14H35zM50 39v35m-18 27 18-27 18 27M50 52 30 80m20-28 20 28"/>',
+      coffee: '<path d="M26 35h46l-5 51H32zM72 45h11a12 12 0 0 1 0 24H69M34 26h31M42 17q-8 7 0 13m15-13q-8 7 0 13"/>',
+      pastry: '<path d="M20 74q0-34 30-45 30 11 30 45-30 20-60 0zM30 68l40-20M39 79l36-18M43 40l25 31"/>',
+      warning: '<path d="M50 12 92 87H8zM50 38v23m0 12v2"/>',
+      arrow: '<path d="M15 50h62M57 25l25 25-25 25"/>'
+    };
+    const color = this.selectedColor || '#ffffff';
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100"><g fill="none" stroke="${color}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">${artwork[kind] || artwork['warning']}</g></svg>`;
+    try { const parsed = await loadSVGFromString(svg); const objects = parsed.objects.filter((object): object is FabricObject => object !== null); const object = util.groupSVGElements(objects, parsed.options); object.set({ left: this.width / 2 - 50, top: this.height / 2 - 50 }); this.canvas.add(object); this.layerNames.set(object, `ملصق تجريبي: ${kind}`); this.canvas.setActiveObject(object); this.changed(); } catch { this.toast('تعذر تحميل الملصق.'); }
+  }
+  applyTemplate(event: Event) {
+    const select = event.target as HTMLSelectElement; const type = select.value; if (!type) return;
+    this.canvas.clear(); this.canvas.backgroundColor = type === 'hiring' ? '#232522' : type === 'project' ? '#f2e7d5' : '#fffaf1';
+    const dark = type === 'hiring'; const color = dark ? '#fffaf1' : '#292722';
+    const title = type === 'hiring' ? 'نبحث عن\nمواهب جديدة' : type === 'project' ? 'خطوة جديدة\nفي مشروعنا' : 'قريباً\nالافتتاح';
+    const subtitle = type === 'hiring' ? 'انضم إلى فريقنا' : type === 'project' ? 'تابعوا آخر مستجداتنا' : 'تجربة استثنائية بانتظاركم';
+    const titleObject = new IText(title, { left: 110, top: this.height * 0.3, width: this.width - 220, fontFamily: 'Cairo', fontSize: 92, fontWeight: 'bold', fill: color, textAlign: 'center', direction: 'rtl', lineHeight: 1.15 });
+    const subObject = new IText(subtitle, { left: 130, top: this.height * 0.62, width: this.width - 260, fontFamily: 'Tajawal', fontSize: 42, fill: dark ? '#d9b574' : '#8c7049', textAlign: 'center', direction: 'rtl' });
+    const rule = new Rect({ left: this.width * 0.38, top: this.height * 0.25, width: this.width * 0.24, height: 6, fill: '#d9b574', rx: 3, ry: 3 });
+    this.canvas.add(rule, titleObject, subObject); this.layerNames.set(rule, 'خط زخرفي'); this.layerNames.set(titleObject, 'عنوان القالب'); this.layerNames.set(subObject, 'نص توضيحي'); this.canvas.setActiveObject(titleObject); this.selected = titleObject; this.syncSelection(); this.canvas.requestRenderAll(); this.fitCanvas(); this.changed(); select.value = '';
+  }
+  fitSelectedImage() { if (!(this.selected instanceof FabricImage)) return; const scale = Math.max(this.width / (this.selected.width || 1), this.height / (this.selected.height || 1)); this.selected.set({ left: (this.width - (this.selected.width || 1) * scale) / 2, top: (this.height - (this.selected.height || 1) * scale) / 2, scaleX: scale, scaleY: scale }); this.selected.setCoords(); this.canvas.requestRenderAll(); this.changed(); }
+  setImageBrightness(event: Event) { this.imageBrightness = Number((event.target as HTMLInputElement).value); this.applyImageFilters(); }
+  setImageBlur(event: Event) { this.imageBlur = Number((event.target as HTMLInputElement).value); this.applyImageFilters(); }
+  private applyImageFilters() { if (!(this.selected instanceof FabricImage)) return; const imageFilters = []; if (this.imageBrightness !== 1) imageFilters.push(new filters.Brightness({ brightness: this.imageBrightness - 1 })); if (this.imageBlur) imageFilters.push(new filters.Blur({ blur: this.imageBlur })); this.selected.filters = imageFilters; this.selected.applyFilters(); this.canvas.requestRenderAll(); this.changed(); }
+  addTextBackdrop() { const rect = new Rect({ left: this.width * 0.12, top: this.height * 0.36, width: this.width * 0.76, height: this.height * 0.25, fill: 'rgba(0,0,0,0.52)', rx: 18, ry: 18 }); this.canvas.add(rect); this.canvas.sendObjectToBack(rect); this.canvas.setActiveObject(rect); this.layerNames.set(rect, 'خلفية شفافة للنص'); this.changed(); }
   setBackground(color: string) { this.canvas.backgroundColor = color; this.canvas.requestRenderAll(); this.changed(); }
   setBackgroundInput(event: Event) { this.setBackground((event.target as HTMLInputElement).value); }
   exportPng() { try { const url = this.canvas.toDataURL({ format: 'png', multiplier: 1 }); const a = document.createElement('a'); a.href = url; a.download = 'la-luna-design.png'; a.click(); } catch { this.toast('تعذر تصدير الصورة. تحقق من مساحة الذاكرة المتاحة.'); } }
@@ -140,7 +184,8 @@ export class App implements AfterViewInit, OnDestroy {
   private async restoreHistory() { this.restoring = true; await this.canvas.loadFromJSON(this.history[this.historyIndex]); this.canvas.renderAll(); this.restoring = false; this.syncLayers(); this.scheduleSave(); }
   private changed(record = true) { if (!this.canvas || this.restoring) return; this.syncLayers(); if (record) { const json = JSON.stringify(this.canvas.toJSON()); if (this.history[this.historyIndex] !== json) { this.history = this.history.slice(0, this.historyIndex + 1); this.history.push(json); if (this.history.length > 50) this.history.shift(); this.historyIndex = this.history.length - 1; } } this.scheduleSave(); }
   private scheduleSave() { clearTimeout(this.saveTimer); this.saveState = 'جارٍ الحفظ…'; this.saveTimer = setTimeout(async () => { try { if (!this.db) this.db = await openDB('la-luna-editor', 1, { upgrade(db) { db.createObjectStore('project'); } }); const data: SavedProject = { json: JSON.stringify(this.canvas.toJSON()), width: this.width, height: this.height }; await this.db.put('project', data, 'current'); this.saveState = 'حُفظ محلياً'; } catch { this.saveState = 'تعذر الحفظ'; this.toast('تعذر الحفظ المحلي، ربما امتلأت مساحة المتصفح. صغّر الصور وصدّر عملك الآن.'); } }, 500); }
-  private syncLayers() { this.layers = [...this.canvas.getObjects()].reverse().map((object, index) => ({ id: index, object, kind: object.type === 'i-text' ? 'T' : object.type === 'image' ? '▧' : object.type === 'path' ? '〰' : '◇', name: object.type === 'i-text' ? (object as IText).text.slice(0, 22) || 'نص' : object.type === 'image' ? 'صورة' : object.type === 'path' ? 'رسم حر' : 'شكل' })); }
+  private syncLayers() { this.layers = [...this.canvas.getObjects()].reverse().map((object, index) => ({ id: index, object, kind: object.type === 'i-text' ? 'T' : object.type === 'image' ? '▧' : object.type === 'path' ? '〰' : '◇', name: this.layerNames.get(object) || (object.type === 'i-text' ? (object as IText).text.slice(0, 22) || 'نص' : object.type === 'image' ? 'صورة' : object.type === 'path' ? 'رسم حر' : 'شكل') })); }
+  renameLayer(object: FabricObject) { const current = this.layerNames.get(object) || (object instanceof IText ? object.text.slice(0, 22) : object.type === 'image' ? 'صورة' : 'شكل'); const name = window.prompt('اسم الطبقة', current); if (name?.trim()) { this.layerNames.set(object, name.trim()); this.changed(); } }
   private snapObject(object?: FabricObject) {
     if (!object) return;
     this.clearSnapGuides();
@@ -157,13 +202,18 @@ export class App implements AfterViewInit, OnDestroy {
     this.canvas.requestRenderAll();
   }
   private clearSnapGuides() { if (!this.snapGuides.length) return; this.canvas.remove(...this.snapGuides); this.snapGuides = []; this.canvas.requestRenderAll(); }
-  private syncSelection() { this.selected = this.canvas.getActiveObject() || null; this.selectedText = this.selected instanceof IText ? this.selected.text : ''; this.isTextSelected = this.selected instanceof IText; this.selectedColor = String(this.selected?.get('fill') || '#24231f'); this.selectedFontSize = Number(this.selected?.get('fontSize') || 32); this.selectedOpacity = Number(this.selected?.opacity ?? 1); this.syncLayers(); }
+  private syncSelection() { this.selected = this.canvas.getActiveObject() || null; this.selectedText = this.selected instanceof IText ? this.selected.text : ''; this.isTextSelected = this.selected instanceof IText; this.selectedColor = String(this.selected?.get('fill') || '#24231f'); this.selectedFontSize = Number(this.selected?.get('fontSize') || 32); this.selectedOpacity = Number(this.selected?.opacity ?? 1); if (this.selected instanceof IText) { this.selectedFontFamily = this.selected.fontFamily || 'Cairo'; this.selectedLineHeight = this.selected.lineHeight || 1.16; this.selectedStroke = String(this.selected.stroke || '#ffffff'); this.selectedStrokeWidth = this.selected.strokeWidth || 0; } if (this.selected instanceof FabricImage) { const brightness = this.selected.filters.find(filter => filter.type === 'Brightness') as filters.Brightness | undefined; const blur = this.selected.filters.find(filter => filter.type === 'Blur') as filters.Blur | undefined; this.imageBrightness = 1 + (brightness?.brightness || 0); this.imageBlur = blur?.blur || 0; } this.syncLayers(); }
   selectLayer(object: FabricObject) { this.canvas.setActiveObject(object); this.canvas.requestRenderAll(); this.syncSelection(); }
   updateText(event: Event) { if (this.selected instanceof IText) { this.selected.set('text', (event.target as HTMLTextAreaElement).value); this.canvas.requestRenderAll(); this.changed(); } }
   updateColor(event: Event) { this.updateColorValue((event.target as HTMLInputElement).value); }
   updateColorValue(color: string) { if (this.selected) { this.selected.set('fill', color); this.selectedColor = color; this.canvas.requestRenderAll(); this.changed(); } }
   updateFontSize(event: Event) { if (this.selected instanceof IText) { this.selected.set('fontSize', Number((event.target as HTMLInputElement).value)); this.syncSelection(); this.canvas.requestRenderAll(); this.changed(); } }
   updateFont(event: Event) { if (this.selected instanceof IText) { this.selected.set('fontFamily', (event.target as HTMLSelectElement).value); this.canvas.requestRenderAll(); this.changed(); } }
+  updateLineHeight(event: Event) { if (this.selected instanceof IText) { this.selected.set('lineHeight', Number((event.target as HTMLInputElement).value)); this.canvas.requestRenderAll(); this.changed(); } }
+  updateTextStroke(event: Event) { if (this.selected instanceof IText) { const color = (event.target as HTMLInputElement).value; this.selected.set('stroke', color); this.selectedStroke = color; this.canvas.requestRenderAll(); this.changed(); } }
+  updateTextStrokeWidth(event: Event) { if (this.selected instanceof IText) { this.selected.set('strokeWidth', Number((event.target as HTMLInputElement).value)); this.syncSelection(); this.canvas.requestRenderAll(); this.changed(); } }
+  toggleTextShadow(event: Event) { if (this.selected instanceof IText) { this.selected.set('shadow', (event.target as HTMLInputElement).checked ? new Shadow({ color: 'rgba(0,0,0,0.55)', blur: 12, offsetX: 2, offsetY: 3 }) : null); this.canvas.requestRenderAll(); this.changed(); } }
+  toggleTextBackground(event: Event) { if (this.selected instanceof IText) { this.selected.set('textBackgroundColor', (event.target as HTMLInputElement).checked ? 'rgba(0,0,0,0.45)' : ''); this.canvas.requestRenderAll(); this.changed(); } }
   updateOpacity(event: Event) { if (this.selected) { this.selected.set('opacity', Number((event.target as HTMLInputElement).value)); this.syncSelection(); this.canvas.requestRenderAll(); this.changed(); } }
   updatePosition(key: 'left' | 'top', event: Event) { if (this.selected) { this.selected.set(key, Number((event.target as HTMLInputElement).value)); this.selected.setCoords(); this.canvas.requestRenderAll(); this.changed(); } }
   alignText(align: string) { if (this.selected instanceof IText) { this.selected.set('textAlign', align); this.canvas.requestRenderAll(); this.changed(); } }
