@@ -1,35 +1,68 @@
 /// <reference lib="webworker" />
 
-import { env, pipeline, RawImage } from '@huggingface/transformers';
-import type { BackgroundRemovalPipeline } from '@huggingface/transformers';
+import { AutoModel, AutoProcessor, env, RawImage } from '@huggingface/transformers';
+import type { PreTrainedModel, Processor } from '@huggingface/transformers';
 
 env.allowLocalModels = false;
 
-let remover: BackgroundRemovalPipeline | undefined;
+let model: PreTrainedModel | undefined;
+let processor: Processor | undefined;
 
 addEventListener('message', async ({ data }: MessageEvent<{ bitmap: ImageBitmap }>) => {
   try {
-    if (!remover) {
+    if (!model || !processor) {
       postMessage({ status: 'جارٍ تنزيل وتجهيز النموذج…' });
-      const options = { dtype: 'q8' as const };
       if ('gpu' in navigator) {
         try {
-          remover = await pipeline('background-removal', 'Xenova/modnet', { ...options, device: 'webgpu' }) as BackgroundRemovalPipeline;
+          [model, processor] = await Promise.all([
+            AutoModel.from_pretrained('studioludens/birefnet-lite-512', { dtype: 'fp16', device: 'webgpu' }),
+            AutoProcessor.from_pretrained('studioludens/birefnet-lite-512')
+          ]);
         } catch {
-          remover = undefined;
+          model = undefined;
+          processor = undefined;
         }
       }
-      remover ??= await pipeline('background-removal', 'Xenova/modnet', { ...options, device: 'wasm' }) as BackgroundRemovalPipeline;
+      if (!model || !processor) {
+        [model, processor] = await Promise.all([
+          AutoModel.from_pretrained('studioludens/birefnet-lite-512', { dtype: 'fp32', device: 'wasm' }),
+          AutoProcessor.from_pretrained('studioludens/birefnet-lite-512')
+        ]);
+      }
     }
     postMessage({ status: 'جارٍ تحليل الصورة…' });
-    const input = new OffscreenCanvas(data.bitmap.width, data.bitmap.height);
-    const context = input.getContext('2d');
+    const inputCanvas = new OffscreenCanvas(data.bitmap.width, data.bitmap.height);
+    const inputContext = inputCanvas.getContext('2d');
+    if (!inputContext) throw new Error('Canvas context unavailable');
+    inputContext.drawImage(data.bitmap, 0, 0);
+    const input = RawImage.fromCanvas(inputCanvas);
+    const { pixel_values } = await processor(input);
+    const { logits } = await model({ input_image: pixel_values });
+    const mask = logits[0][0];
+    const maskCanvas = new OffscreenCanvas(mask.dims[1], mask.dims[0]);
+    const maskContext = maskCanvas.getContext('2d');
+    if (!maskContext) throw new Error('Canvas context unavailable');
+    const maskPixels = new Uint8ClampedArray(mask.data.length * 4);
+    for (let i = 0; i < mask.data.length; i++) {
+      const alpha = Math.round((1 / (1 + Math.exp(-mask.data[i]))) * 255);
+      const offset = i * 4;
+      maskPixels[offset] = maskPixels[offset + 1] = maskPixels[offset + 2] = alpha;
+      maskPixels[offset + 3] = 255;
+    }
+    maskContext.putImageData(new ImageData(maskPixels, mask.dims[1], mask.dims[0]), 0, 0);
+    const output = new OffscreenCanvas(data.bitmap.width, data.bitmap.height);
+    const context = output.getContext('2d');
     if (!context) throw new Error('Canvas context unavailable');
     context.drawImage(data.bitmap, 0, 0);
-    const output = await remover(input) as RawImage;
-    const rgba = output.rgba();
+    const rgba = context.getImageData(0, 0, output.width, output.height);
+    const scaledMask = new OffscreenCanvas(output.width, output.height);
+    const scaledMaskContext = scaledMask.getContext('2d');
+    if (!scaledMaskContext) throw new Error('Canvas context unavailable');
+    scaledMaskContext.drawImage(maskCanvas, 0, 0, output.width, output.height);
+    const alpha = scaledMaskContext.getImageData(0, 0, output.width, output.height).data;
+    for (let i = 0; i < alpha.length; i += 4) rgba.data[i + 3] = alpha[i];
     const pixels = new Uint8ClampedArray(rgba.data);
-    postMessage({ result: { data: pixels.buffer, width: rgba.width, height: rgba.height } }, [pixels.buffer]);
+    postMessage({ result: { data: pixels.buffer, width: output.width, height: output.height } }, [pixels.buffer]);
   } catch (error) {
     postMessage({ error: error instanceof Error ? error.message : 'Background removal failed' });
   } finally {
