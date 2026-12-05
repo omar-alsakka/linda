@@ -3,6 +3,7 @@ import { Canvas, Circle, FabricImage, FabricObject, IText, Line, PencilBrush, Po
 import { openDB, IDBPDatabase } from 'idb';
 
 type SavedProject = { json: string; width: number; height: number };
+type HistorySnapshot = { json: string; width: number; height: number };
 
 @Component({
   selector: 'app-root',
@@ -308,10 +309,12 @@ export class App implements AfterViewInit, OnDestroy {
       replacement.set({ left: image.left, top: image.top, scaleX: (image.scaleX || 1) / scale, scaleY: (image.scaleY || 1) / scale, angle: image.angle, flipX: image.flipX, flipY: image.flipY, opacity: image.opacity });
       replacement.filters = image.filters;
       replacement.applyFilters();
+      const objectIndex = this.canvas.getObjects().indexOf(image);
       const wasSelected = this.canvas.getActiveObject() === image;
-      if (!this.canvas.getObjects().includes(image)) return;
+      if (objectIndex < 0) return;
       this.canvas.remove(image);
       this.canvas.add(replacement);
+      this.canvas.moveObjectTo(replacement, objectIndex);
       if (wasSelected) {
         this.canvas.setActiveObject(replacement);
         this.syncSelection();
@@ -351,8 +354,8 @@ export class App implements AfterViewInit, OnDestroy {
   exportPng() { try { const url = this.canvas.toDataURL({ format: 'png', multiplier: 1 }); const a = document.createElement('a'); a.href = url; a.download = 'la-luna-design.png'; a.click(); } catch { this.toast('تعذر تصدير الصورة. تحقق من مساحة الذاكرة المتاحة.'); } }
   undo() { if (this.historyIndex <= 0) return; this.historyIndex--; void this.restoreHistory(); }
   redo() { if (this.historyIndex >= this.history.length - 1) return; this.historyIndex++; void this.restoreHistory(); }
-  private async restoreHistory() { this.restoring = true; await this.canvas.loadFromJSON(this.history[this.historyIndex]); this.canvas.renderAll(); this.restoring = false; this.syncLayers(); this.scheduleSave(); }
-  private changed(record = true) { if (!this.canvas || this.restoring) return; this.syncLayers(); if (record) { const json = JSON.stringify(this.canvas.toJSON()); if (this.history[this.historyIndex] !== json) { this.history = this.history.slice(0, this.historyIndex + 1); this.history.push(json); if (this.history.length > 50) this.history.shift(); this.historyIndex = this.history.length - 1; } } this.scheduleSave(); }
+  private async restoreHistory() { const snapshot = JSON.parse(this.history[this.historyIndex]) as HistorySnapshot; this.restoring = true; try { await this.canvas.loadFromJSON(snapshot.json); this.width = snapshot.width; this.height = snapshot.height; this.canvas.setDimensions({ width: this.width, height: this.height }); this.fitCanvas(); this.canvas.renderAll(); } finally { this.restoring = false; } this.syncLayers(); this.scheduleSave(); }
+  private changed(record = true) { if (!this.canvas || this.restoring) return; this.syncLayers(); if (record) { const snapshot: HistorySnapshot = { json: JSON.stringify(this.canvas.toJSON()), width: this.width, height: this.height }; const serialized = JSON.stringify(snapshot); if (this.history[this.historyIndex] !== serialized) { this.history = this.history.slice(0, this.historyIndex + 1); this.history.push(serialized); if (this.history.length > 50) this.history.shift(); this.historyIndex = this.history.length - 1; } } this.scheduleSave(); }
   private scheduleSave() { clearTimeout(this.saveTimer); this.saveState = 'جارٍ الحفظ…'; this.saveTimer = setTimeout(async () => { try { if (!this.db) this.db = await openDB('la-luna-editor', 1, { upgrade(db) { db.createObjectStore('project'); } }); const data: SavedProject = { json: JSON.stringify(this.canvas.toJSON()), width: this.width, height: this.height }; await this.db.put('project', data, 'current'); this.saveState = 'حُفظ محلياً'; } catch { this.saveState = 'تعذر الحفظ'; this.toast('تعذر الحفظ المحلي، ربما امتلأت مساحة المتصفح. صغّر الصور وصدّر عملك الآن.'); } }, 500); }
   private syncLayers() { this.layers = [...this.canvas.getObjects()].reverse().map((object, index) => ({ id: index, object, kind: object.type === 'i-text' ? 'T' : object.type === 'image' ? '▧' : object.type === 'path' ? '〰' : '◇', name: this.layerNames.get(object) || (object.type === 'i-text' ? (object as IText).text.slice(0, 22) || 'نص' : object.type === 'image' ? 'صورة' : object.type === 'path' ? 'رسم حر' : 'شكل') })); }
   renameLayer(object: FabricObject) { const current = this.layerNames.get(object) || (object instanceof IText ? object.text.slice(0, 22) : object.type === 'image' ? 'صورة' : 'شكل'); const name = window.prompt('اسم الطبقة', current); if (name?.trim()) { this.layerNames.set(object, name.trim()); this.changed(); } }
