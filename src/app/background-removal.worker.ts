@@ -37,19 +37,22 @@ addEventListener('message', async ({ data }: MessageEvent<{ bitmap: ImageBitmap 
     inputContext.drawImage(data.bitmap, 0, 0);
     const input = RawImage.fromCanvas(inputCanvas);
     const { pixel_values } = await processor(input);
-    const { logits } = await model({ input_image: pixel_values });
-    const maskWidth = logits.dims.at(-1);
-    const maskHeight = logits.dims.at(-2);
-    if (!maskWidth || !maskHeight || logits.data.length < maskWidth * maskHeight) {
+    const modelOutput = await model({ input_image: pixel_values });
+    const mask = modelOutput.output_image || modelOutput.logits;
+    if (!mask) throw new Error('The model did not return a segmentation mask');
+    const maskWidth = mask.dims.at(-1);
+    const maskHeight = mask.dims.at(-2);
+    if (!maskWidth || !maskHeight || mask.data.length < maskWidth * maskHeight) {
       throw new Error('The model returned an invalid mask');
     }
     const maskCanvas = new OffscreenCanvas(maskWidth, maskHeight);
     const maskContext = maskCanvas.getContext('2d');
     if (!maskContext) throw new Error('Canvas context unavailable');
     const maskPixels = new Uint8ClampedArray(maskWidth * maskHeight * 4);
-    const maskOffset = logits.data.length - maskWidth * maskHeight;
+    const maskOffset = mask.data.length - maskWidth * maskHeight;
     for (let i = 0; i < maskWidth * maskHeight; i++) {
-      const alpha = Math.round((1 / (1 + Math.exp(-logits.data[maskOffset + i]))) * 255);
+      const value = mask.data[maskOffset + i];
+      const alpha = Math.round((1 / (1 + Math.exp(-value))) * 255);
       const offset = i * 4;
       maskPixels[offset] = maskPixels[offset + 1] = maskPixels[offset + 2] = alpha;
       maskPixels[offset + 3] = 255;
