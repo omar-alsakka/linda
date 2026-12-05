@@ -13,6 +13,8 @@ type SavedProject = { json: string; width: number; height: number };
         <div class="brand"><div class="brand-mark">L</div><div><strong>La Luna</strong><small>استوديو التصميم</small></div></div>
         <div class="project-name"><span class="status-dot"></span><span>تصميم بدون عنوان</span><span class="save-state">{{ saveState }}</span></div>
         <div class="top-actions">
+          <button class="icon-button" (click)="toggleTheme()" [attr.aria-label]="lightMode ? 'الوضع الداكن' : 'الوضع الفاتح'" [title]="lightMode ? 'الوضع الداكن' : 'الوضع الفاتح'">{{ lightMode ? '☾' : '☼' }}</button>
+          <button class="icon-button" aria-label="معاينة التصميم" title="معاينة التصميم" (click)="previewMode = !previewMode">{{ previewMode ? '✎' : '▣' }}</button>
           <button class="icon-button" aria-label="تراجع" title="تراجع" (click)="undo()" [disabled]="historyIndex <= 0">↶</button>
           <button class="icon-button" aria-label="إعادة" title="إعادة" (click)="redo()" [disabled]="historyIndex >= history.length - 1">↷</button>
           <span class="divider"></span>
@@ -22,7 +24,7 @@ type SavedProject = { json: string; width: number; height: number };
       </header>
 
       <section class="workspace">
-        <aside class="tool-panel panel">
+        <aside class="tool-panel panel" [class.preview-hidden]="previewMode">
           <div class="panel-heading"><span>الأدوات</span><span class="subtle">01 — 06</span></div>
           <button class="tool-item active" (click)="selectTool('select')"><span class="tool-icon">⌖</span><span><b>تحديد</b><small>تحريك وتعديل العناصر</small></span><kbd>V</kbd></button>
           <button class="tool-item" (click)="addText('عنوان جديد','heading')"><span class="tool-icon">T</span><span><b>إضافة نص</b><small>عنوان أو نص عادي</small></span><kbd>T</kbd></button>
@@ -36,19 +38,26 @@ type SavedProject = { json: string; width: number; height: number };
           <div class="asset-card" (click)="addLogo()" tabindex="0" role="button"><div class="asset-preview"><span class="moon">☾</span> LA LUNA</div><div><b>شعار نصي</b><small>عنصر تجريبي قابل للاستبدال</small></div><span class="add-mark">+</span></div>
            <div class="asset-card" (click)="addStar()" tabindex="0" role="button"><div class="star-preview">✳</div><div><b>زخرفة لونا</b><small>SVG تجريبية شفافة</small></div><span class="add-mark">+</span></div>
            <div class="panel-heading assets-heading"><span>قوالب قابلة للتعديل</span><span class="sample-tag">٣ عينات</span></div>
-           <select class="wide-select template-select" aria-label="اختر قالباً" (change)="applyTemplate($event)"><option value="">اختر قالباً...</option><option value="hiring">إعلان توظيف</option><option value="project">تحديث مشروع</option><option value="opening">قريباً الافتتاح</option></select>
+            <select class="wide-select template-select" aria-label="اختر قالباً" (change)="applyTemplate($event)"><option value="">اختر قالباً...</option><option value="hiring">إعلان توظيف</option><option value="project">تحديث مشروع</option><option value="opening">قريباً الافتتاح</option><option value="coffee">عرض مقهى</option><option value="sale">عرض وتخفيض</option><option value="event">دعوة فعالية</option><option value="menu">طبق اليوم</option><option value="launch">إطلاق منتج</option></select>
+            <div class="panel-heading assets-heading"><span>أنماط وألوان</span><span class="sample-tag">تجربة سريعة</span></div>
+            <div class="palette-row"><button class="palette palette-sand" aria-label="ألوان رملية" (click)="applyPalette('sand')"></button><button class="palette palette-rose" aria-label="ألوان وردية" (click)="applyPalette('rose')"></button><button class="palette palette-olive" aria-label="ألوان زيتونية" (click)="applyPalette('olive')"></button><button class="palette palette-night" aria-label="ألوان ليلية" (click)="applyPalette('night')"></button></div>
+            <div class="style-row"><button (click)="applyStyle('minimal')">بسيط</button><button (click)="applyStyle('luxury')">فاخر</button><button (click)="applyStyle('playful')">مرح</button></div>
+            <div class="brand-fields"><label class="field-label">هوية العميل</label><input aria-label="اسم النشاط" placeholder="اسم النشاط التجاري" [value]="brandName" (input)="updateBrandName($event)"><input aria-label="لون العلامة التجارية" type="color" [value]="brandColor" (input)="updateBrandColor($event)"><button (click)="addBrandName()">إضافة الاسم للتصميم</button></div>
+            <div class="panel-heading assets-heading"><span>مساعد النصوص</span><span class="sample-tag">عربي</span></div>
+            <select class="wide-select" aria-label="نوع النص المقترح" #copyType><option value="opening">افتتاح</option><option value="offer">عرض</option><option value="hiring">توظيف</option><option value="coffee">مقهى</option><option value="event">فعالية</option></select>
+            <button class="secondary-button" (click)="suggestCopy(copyType.value)">اقترح عبارة وأضفها</button>
            <div class="panel-heading assets-heading"><span>ملصقات تجريبية</span><span class="sample-tag">عينات</span></div>
            <div class="sticker-grid"><button (click)="addSticker('worker')">عامل بناء<small>SVG</small></button><button (click)="addSticker('coffee')">كوب قهوة<small>SVG</small></button><button (click)="addSticker('pastry')">حلوى<small>SVG</small></button><button (click)="addSticker('warning')">تحذير<small>SVG</small></button><button (click)="addSticker('arrow')">سهم تنبيه<small>SVG</small></button></div>
           <div class="panel-footer"><span class="footer-orbit">◌</span><span>ملفاتك تبقى على جهازك</span></div>
         </aside>
 
-        <section class="stage">
+        <section class="stage" [class.preview-stage]="previewMode">
           <div class="stage-meta"><div><span class="eyebrow">مساحة العمل</span><strong>{{ width }} × {{ height }} <small>px</small></strong></div><div class="zoom-controls"><button aria-label="تصغير" (click)="zoom(-0.1)">−</button><span>{{ (zoomLevel * 100).toFixed(0) }}%</span><button aria-label="تكبير" (click)="zoom(0.1)">+</button><button aria-label="ملاءمة الشاشة" title="ملاءمة الشاشة" (click)="fitCanvas()">⤢</button></div></div>
           <div class="canvas-area" #stage (wheel)="wheelZoom($event)"><div class="canvas-wrap" [style.width.px]="displayWidth" [style.height.px]="displayHeight"><canvas #canvasEl></canvas></div></div>
           <div class="stage-bottom"><span><i class="live-dot"></i> جاهز للتصميم</span><span>اسحب العناصر لتغيير موضعها</span></div>
         </section>
 
-        <aside class="right-panel">
+         <aside class="right-panel" [class.preview-hidden]="previewMode">
           <section class="panel properties-panel"><div class="panel-heading"><span>الخصائص</span><span class="subtle">{{ selected ? 'العنصر المحدد' : 'لوحة التصميم' }}</span></div>
             @if (selected) {
               <label class="field-label">النص</label><textarea rows="2" [value]="selectedText" (input)="updateText($event)" placeholder="اكتب النص هنا"></textarea>
@@ -83,6 +92,10 @@ export class App implements AfterViewInit, OnDestroy {
   displayWidth = 464;
   displayHeight = 464;
   saveState = 'حُفظ محلياً';
+  lightMode = localStorage.getItem('la-luna-theme') === 'light';
+  previewMode = false;
+  brandName = localStorage.getItem('la-luna-brand-name') || '';
+  brandColor = localStorage.getItem('la-luna-brand-color') || '#d9b574';
   selected: FabricObject | null = null;
   selectedText = '';
   selectedColor = '#24231f';
@@ -118,6 +131,7 @@ export class App implements AfterViewInit, OnDestroy {
   };
 
   async ngAfterViewInit() {
+    document.documentElement.classList.toggle('light-theme', this.lightMode);
     this.canvas = new Canvas(this.canvasEl.nativeElement, { width: this.width, height: this.height, backgroundColor: '#fffaf1', selection: true, preserveObjectStacking: true });
     this.canvas.on('selection:created', () => this.syncSelection());
     this.canvas.on('selection:updated', () => this.syncSelection());
@@ -139,7 +153,7 @@ export class App implements AfterViewInit, OnDestroy {
   fitCanvas() { if (!this.stage) return; const box = this.stage.nativeElement.getBoundingClientRect(); this.zoomLevel = Math.min((box.width - 80) / this.width, (box.height - 100) / this.height, 0.72); this.setDisplaySize(); }
   zoom(delta: number) { this.zoomLevel = Math.max(0.15, Math.min(1.2, this.zoomLevel + delta)); this.setDisplaySize(); }
   wheelZoom(event: WheelEvent) { if (event.ctrlKey) { event.preventDefault(); this.zoom(event.deltaY < 0 ? 0.05 : -0.05); } }
-  private setDisplaySize() { this.displayWidth = Math.round(this.width * this.zoomLevel); this.displayHeight = Math.round(this.height * this.zoomLevel); }
+  private setDisplaySize() { this.displayWidth = Math.round(this.width * this.zoomLevel); this.displayHeight = Math.round(this.height * this.zoomLevel); if (this.canvas) this.canvas.setDimensions({ width: this.displayWidth, height: this.displayHeight }, { cssOnly: true }); }
   changeSize(event: Event) { const size = (event.target as HTMLSelectElement).value; this.width = 1080; this.height = size === 'story' ? 1920 : size === 'portrait' ? 1350 : 1080; this.canvas.setDimensions({ width: this.width, height: this.height }); this.fitCanvas(); this.changed(); }
   selectTool(_tool: string) { this.canvas.isDrawingMode = false; this.drawing = false; this.canvas.selection = true; }
   addText(text: string, style: 'heading' | 'body' = 'body') { const obj = new IText(text, { left: this.width / 2 - 180, top: this.height / 2 - 30, width: 360, fontFamily: 'Tahoma', fontSize: style === 'heading' ? 64 : 32, fontWeight: style === 'heading' ? 'bold' : 'normal', fill: '#292722', textAlign: 'center', direction: 'rtl', originX: 'left', originY: 'top' }); this.canvas.add(obj); this.canvas.setActiveObject(obj); this.canvas.requestRenderAll(); this.changed(); }
@@ -162,15 +176,31 @@ export class App implements AfterViewInit, OnDestroy {
   }
   applyTemplate(event: Event) {
     const select = event.target as HTMLSelectElement; const type = select.value; if (!type) return;
-    this.canvas.clear(); this.canvas.backgroundColor = type === 'hiring' ? '#232522' : type === 'project' ? '#f2e7d5' : '#fffaf1';
-    const dark = type === 'hiring'; const color = dark ? '#fffaf1' : '#292722';
-    const title = type === 'hiring' ? 'نبحث عن\nمواهب جديدة' : type === 'project' ? 'خطوة جديدة\nفي مشروعنا' : 'قريباً\nالافتتاح';
-    const subtitle = type === 'hiring' ? 'انضم إلى فريقنا' : type === 'project' ? 'تابعوا آخر مستجداتنا' : 'تجربة استثنائية بانتظاركم';
-    const titleObject = new IText(title, { left: 110, top: this.height * 0.3, width: this.width - 220, fontFamily: 'Cairo', fontSize: 92, fontWeight: 'bold', fill: color, textAlign: 'center', direction: 'rtl', lineHeight: 1.15 });
-    const subObject = new IText(subtitle, { left: 130, top: this.height * 0.62, width: this.width - 260, fontFamily: 'Tajawal', fontSize: 42, fill: dark ? '#d9b574' : '#8c7049', textAlign: 'center', direction: 'rtl' });
-    const rule = new Rect({ left: this.width * 0.38, top: this.height * 0.25, width: this.width * 0.24, height: 6, fill: '#d9b574', rx: 3, ry: 3 });
-    this.canvas.add(rule, titleObject, subObject); this.layerNames.set(rule, 'خط زخرفي'); this.layerNames.set(titleObject, 'عنوان القالب'); this.layerNames.set(subObject, 'نص توضيحي'); this.canvas.setActiveObject(titleObject); this.selected = titleObject; this.syncSelection(); this.canvas.requestRenderAll(); this.fitCanvas(); this.changed(); select.value = '';
+    const presets: Record<string, { background: string; foreground: string; accent: string; title: string; subtitle: string }> = {
+      hiring: { background: '#232522', foreground: '#fffaf1', accent: '#d9b574', title: 'نبحث عن\nمواهب جديدة', subtitle: 'انضم إلى فريقنا' },
+      project: { background: '#f2e7d5', foreground: '#292722', accent: '#a66f54', title: 'خطوة جديدة\nفي مشروعنا', subtitle: 'تابعوا آخر مستجداتنا' },
+      opening: { background: '#fffaf1', foreground: '#292722', accent: '#d9b574', title: 'قريباً\nالافتتاح', subtitle: 'تجربة استثنائية بانتظاركم' },
+      coffee: { background: '#37251f', foreground: '#fff4df', accent: '#e5b65f', title: 'قهوة تحلّي\nيومكم', subtitle: 'زورونا واكتشفوا نكهتكم المفضلة' },
+      sale: { background: '#f3d9ce', foreground: '#6f302b', accent: '#d9a51f', title: 'عرض لا\nيفوّت', subtitle: 'لفترة محدودة · تسوّقوا الآن' },
+      event: { background: '#e7e2d2', foreground: '#26392f', accent: '#a66f54', title: 'أنتم على\nموعد معنا', subtitle: 'يسعدنا حضوركم ومشاركتكم' },
+      menu: { background: '#f8ead2', foreground: '#492d22', accent: '#b57842', title: 'طبق اليوم', subtitle: 'طازج بمحبة · متوفر اليوم' },
+      launch: { background: '#e5e9e1', foreground: '#26392f', accent: '#c18e50', title: 'شيء جديد\nفي الطريق', subtitle: 'استعدوا لاكتشاف جديدنا' }
+    };
+    const preset = presets[type] || presets['opening'];
+    this.canvas.clear(); this.canvas.backgroundColor = preset.background;
+    const centerX = this.width / 2;
+    const titleObject = new IText(preset.title, { left: centerX, top: this.height * 0.34, width: this.width * 0.78, originX: 'center', originY: 'center', fontFamily: 'Cairo', fontSize: Math.min(92, this.width * 0.085), fontWeight: 'bold', fill: preset.foreground, textAlign: 'center', direction: 'rtl', lineHeight: 1.15 });
+    const subObject = new IText(preset.subtitle, { left: centerX, top: this.height * 0.64, width: this.width * 0.78, originX: 'center', originY: 'center', fontFamily: 'Tajawal', fontSize: Math.min(42, this.width * 0.04), fill: preset.accent, textAlign: 'center', direction: 'rtl' });
+    const rule = new Rect({ left: centerX, top: this.height * 0.23, originX: 'center', originY: 'center', width: this.width * 0.2, height: Math.max(6, this.width * 0.006), fill: preset.accent, rx: 3, ry: 3 });
+    this.canvas.add(rule, titleObject, subObject); this.layerNames.set(rule, 'خط زخرفي'); this.layerNames.set(titleObject, 'عنوان القالب'); this.layerNames.set(subObject, 'نص توضيحي'); this.canvas.setActiveObject(titleObject); this.syncSelection(); this.canvas.requestRenderAll(); this.fitCanvas(); this.changed(); select.value = '';
   }
+  toggleTheme() { this.lightMode = !this.lightMode; document.documentElement.classList.toggle('light-theme', this.lightMode); localStorage.setItem('la-luna-theme', this.lightMode ? 'light' : 'dark'); }
+  applyPalette(palette: string) { const colors: Record<string, [string, string, string]> = { sand: ['#f2e7d5', '#292722', '#d9b574'], rose: ['#f3d9ce', '#6f302b', '#d9a51f'], olive: ['#e7e2d2', '#26392f', '#a66f54'], night: ['#232522', '#fffaf1', '#d9b574'] }; const [background, foreground, accent] = colors[palette] || colors['sand']; this.canvas.backgroundColor = background; for (const object of this.canvas.getObjects()) { if (object instanceof IText) object.set('fill', object === this.selected ? foreground : accent); else if (object instanceof Rect) object.set('fill', accent); } this.canvas.requestRenderAll(); this.syncSelection(); this.changed(); }
+  applyStyle(style: string) { for (const object of this.canvas.getObjects()) if (object instanceof IText) { object.set({ fontFamily: style === 'luxury' ? 'Georgia' : style === 'playful' ? 'Tajawal' : 'Cairo', fontWeight: style === 'minimal' ? 'normal' : 'bold', charSpacing: style === 'luxury' ? 35 : 0 }); } this.canvas.requestRenderAll(); this.changed(); }
+  updateBrandName(event: Event) { this.brandName = (event.target as HTMLInputElement).value; localStorage.setItem('la-luna-brand-name', this.brandName); }
+  updateBrandColor(event: Event) { this.brandColor = (event.target as HTMLInputElement).value; localStorage.setItem('la-luna-brand-color', this.brandColor); }
+  addBrandName() { if (!this.brandName.trim()) { this.toast('اكتب اسم النشاط أولاً ليُحفظ ضمن الهوية.'); return; } const object = new IText(this.brandName.trim(), { left: this.width / 2, top: this.height * 0.82, originX: 'center', originY: 'center', width: this.width * 0.76, fontFamily: 'Cairo', fontSize: 36, fill: this.brandColor, textAlign: 'center', direction: 'rtl' }); this.canvas.add(object); this.canvas.setActiveObject(object); this.changed(); }
+  suggestCopy(kind: string) { const suggestions: Record<string, string[]> = { opening: ['قريباً نفتح أبوابنا لكم', 'مكانكم الجديد صار أقرب'], offer: ['دلّلوا أنفسكم بعرضنا الجديد', 'اختاروا المفضل عندكم بسعر أحلى'], hiring: ['موهبتك مكانها معنا', 'انضم لفريق يصنع الفرق'], coffee: ['رشفة قهوة ومزاج رايق', 'قهوة محضّرة على ذوقكم'], event: ['ننتظركم لنصنع ذكرى جميلة', 'موعدنا أجمل بوجودكم'] }; const choices = suggestions[kind] || suggestions['opening']; this.addText(choices[Math.floor(Math.random() * choices.length)], 'body'); }
   fitSelectedImage() { if (!(this.selected instanceof FabricImage)) return; const scale = Math.max(this.width / (this.selected.width || 1), this.height / (this.selected.height || 1)); this.selected.set({ left: (this.width - (this.selected.width || 1) * scale) / 2, top: (this.height - (this.selected.height || 1) * scale) / 2, scaleX: scale, scaleY: scale }); this.selected.setCoords(); this.canvas.requestRenderAll(); this.changed(); }
   setImageBrightness(event: Event) { this.imageBrightness = Number((event.target as HTMLInputElement).value); this.applyImageFilters(); }
   setImageBlur(event: Event) { this.imageBlur = Number((event.target as HTMLInputElement).value); this.applyImageFilters(); }
