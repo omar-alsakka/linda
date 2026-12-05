@@ -4,13 +4,15 @@ This project was generated using [Angular CLI](https://github.com/angular/angula
 
 ## Development server
 
-To start a local development server, run:
+To start the Angular app and its API server together, run:
 
 ```bash
 npm run dev
 ```
 
 Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
+
+Set `GEMINI_API_KEY` in the shell before starting the development server if you want to use AI-generated design suggestions. The development proxy forwards `/api` requests to the local Node server on port `3000`.
 
 ## Gemini API and deployment
 

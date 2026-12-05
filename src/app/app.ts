@@ -221,7 +221,7 @@ export class App implements AfterViewInit, OnDestroy {
     const controller = new AbortController();
     this.aiAbortController = controller;
     this.aiBusy = true;
-    const timeout = setTimeout(() => controller.abort(new DOMException('انتهت مهلة إنشاء الاقتراح.', 'TimeoutError')), 10_000);
+    const timeout = setTimeout(() => controller.abort(new DOMException('انتهت مهلة إنشاء الاقتراح.', 'TimeoutError')), 30_000);
     try {
       const response = await fetch('/api/gemini', {
         method: 'POST',
@@ -324,7 +324,7 @@ export class App implements AfterViewInit, OnDestroy {
       this.toast('أزيلت الخلفية. يمكنك التراجع لاستعادة الصورة الأصلية.');
     } catch (error) {
       console.error('Background removal failed', error);
-      this.toast('تعذرت إزالة الخلفية. تحقق من اتصال الإنترنت أو دعم WebGPU في المتصفح.');
+      this.toast(`تعذرت إزالة الخلفية: ${error instanceof Error ? error.message : 'تحقق من اتصال الإنترنت.'}`);
     } finally { this.backgroundRemovalBusy = false; this.backgroundRemovalStatus = 'جارٍ إزالة الخلفية…'; }
   }
   private removeBackgroundInWorker(bitmap: ImageBitmap, onStatus: (status: string) => void): Promise<{ data: ArrayBuffer; width: number; height: number }> {

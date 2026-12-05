@@ -4,7 +4,7 @@
   "scripts": {
     "ng": "ng",
     "start": "node server.mjs",
-    "dev": "ng serve",
+    "dev": "node dev.mjs",
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
     "test": "ng test"

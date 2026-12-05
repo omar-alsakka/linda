@@ -38,18 +38,23 @@ addEventListener('message', async ({ data }: MessageEvent<{ bitmap: ImageBitmap 
     const input = RawImage.fromCanvas(inputCanvas);
     const { pixel_values } = await processor(input);
     const { logits } = await model({ input_image: pixel_values });
-    const mask = logits[0][0];
-    const maskCanvas = new OffscreenCanvas(mask.dims[1], mask.dims[0]);
+    const maskWidth = logits.dims.at(-1);
+    const maskHeight = logits.dims.at(-2);
+    if (!maskWidth || !maskHeight || logits.data.length < maskWidth * maskHeight) {
+      throw new Error('The model returned an invalid mask');
+    }
+    const maskCanvas = new OffscreenCanvas(maskWidth, maskHeight);
     const maskContext = maskCanvas.getContext('2d');
     if (!maskContext) throw new Error('Canvas context unavailable');
-    const maskPixels = new Uint8ClampedArray(mask.data.length * 4);
-    for (let i = 0; i < mask.data.length; i++) {
-      const alpha = Math.round((1 / (1 + Math.exp(-mask.data[i]))) * 255);
+    const maskPixels = new Uint8ClampedArray(maskWidth * maskHeight * 4);
+    const maskOffset = logits.data.length - maskWidth * maskHeight;
+    for (let i = 0; i < maskWidth * maskHeight; i++) {
+      const alpha = Math.round((1 / (1 + Math.exp(-logits.data[maskOffset + i]))) * 255);
       const offset = i * 4;
       maskPixels[offset] = maskPixels[offset + 1] = maskPixels[offset + 2] = alpha;
       maskPixels[offset + 3] = 255;
     }
-    maskContext.putImageData(new ImageData(maskPixels, mask.dims[1], mask.dims[0]), 0, 0);
+    maskContext.putImageData(new ImageData(maskPixels, maskWidth, maskHeight), 0, 0);
     const output = new OffscreenCanvas(data.bitmap.width, data.bitmap.height);
     const context = output.getContext('2d');
     if (!context) throw new Error('Canvas context unavailable');

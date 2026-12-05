@@ -59,7 +59,7 @@ async function gemini(request, response) {
         contents: [{ parts: [{ text: prompt.trim() }] }],
         generationConfig: { thinkingConfig: { thinkingBudget: 0 }, responseMimeType: 'application/json', responseSchema: { type: 'OBJECT', properties: { title: { type: 'STRING' }, subtitle: { type: 'STRING' }, background: { type: 'STRING' }, foreground: { type: 'STRING' }, accent: { type: 'STRING' } }, required: ['title', 'subtitle', 'background', 'foreground', 'accent'] } }
       }),
-      signal: AbortSignal.any([controller.signal, AbortSignal.timeout(8_000)])
+      signal: AbortSignal.any([controller.signal, AbortSignal.timeout(25_000)])
     });
     if (!result.ok) {
       const status = result.status === 429 ? 429 : result.status === 400 || result.status === 401 || result.status === 403 ? 502 : 502;
