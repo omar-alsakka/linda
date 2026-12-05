@@ -49,9 +49,9 @@ type SavedProject = { json: string; width: number; height: number };
             <div class="ai-assistant">
               <p>اكتب وصف التصميم وسيقترح لك عنواناً ونصاً وألواناً ويجهزها على اللوحة.</p>
               <textarea rows="3" aria-label="وصف التصميم المطلوب" placeholder="مثال: إعلان افتتاح مقهى بألوان دافئة وأسلوب أنيق" [value]="aiPrompt" (input)="aiPrompt = $any($event.target).value"></textarea>
-              <label class="field-label">مفتاح OpenAI API <span class="subtle">لا يُحفظ</span></label>
-              <input class="ai-key" type="password" autocomplete="off" placeholder="sk-..." [value]="aiApiKey" (input)="aiApiKey = $any($event.target).value">
-              <small class="ai-note">يتطلب مفتاح OpenAI خاصاً بك. استخدام API قد يكون مدفوعاً؛ لا تضع مفتاحاً مشتركاً أو عاماً هنا.</small>
+              <label class="field-label">مفتاح Gemini API <span class="subtle">يُحفظ على هذا الجهاز</span></label>
+              <input class="ai-key" type="password" autocomplete="off" placeholder="AIza..." [value]="aiApiKey" (input)="updateAiApiKey($event)">
+              <small class="ai-note">يُحفظ المفتاح في تخزين هذا المتصفح لاستخدامه تلقائياً. لا تشارك هذا الجهاز إذا كان يستخدم مفتاحك.</small>
               <button class="secondary-button ai-button" [disabled]="aiBusy" (click)="generateDesignWithAI()">{{ aiBusy ? 'جارٍ إنشاء التصميم…' : '✦ أنشئ اقتراحاً بالذكاء الاصطناعي' }}</button>
             </div>
            <div class="panel-heading assets-heading"><span>ملصقات تجريبية</span><span class="sample-tag">عينات</span></div>
@@ -71,7 +71,7 @@ type SavedProject = { json: string; width: number; height: number };
               <label class="field-label">النص</label><textarea rows="2" [value]="selectedText" (input)="updateText($event)" placeholder="اكتب النص هنا"></textarea>
               <label class="field-label">لون العنصر</label><div class="color-row"><input type="color" [value]="selectedColor" (input)="updateColor($event)"><span>{{ selectedColor }}</span><button (click)="updateColorValue('#d9b574')">ذهبي</button></div>
               @if (isTextSelected) {<label class="field-label">حجم الخط <b>{{ selectedFontSize }} px</b></label><input class="range" type="range" min="16" max="160" [value]="selectedFontSize" (input)="updateFontSize($event)"><label class="field-label">نوع الخط</label><select class="wide-select" [value]="selectedFontFamily" (change)="updateFont($event)"><option value="Cairo">Cairo</option><option value="Tajawal">Tajawal</option><option value="Tahoma">Tahoma</option><option value="Arial">Arial</option></select><div class="align-row"><button aria-label="محاذاة يمين" (click)="alignText('right')">≡</button><button aria-label="توسيط" (click)="alignText('center')">☰</button><button aria-label="محاذاة يسار" (click)="alignText('left')">≡</button><button [class.active]="isBold" (click)="toggleBold()"><b>B</b></button></div><label class="field-label">تباعد الأسطر</label><input class="range" type="range" min="0.8" max="2" step="0.1" [value]="selectedLineHeight" (input)="updateLineHeight($event)"><label class="field-label">حد النص</label><div class="color-row"><input type="color" [value]="selectedStroke" (input)="updateTextStroke($event)"><span>لون الحد</span><input aria-label="سماكة الحد" type="range" min="0" max="12" step="1" [value]="selectedStrokeWidth" (input)="updateTextStrokeWidth($event)"></div><label class="check-row"><input type="checkbox" [checked]="hasTextShadow" (change)="toggleTextShadow($event)"> ظل للنص</label><label class="check-row"><input type="checkbox" [checked]="hasTextBackground" (change)="toggleTextBackground($event)"> خلفية شفافة للنص</label>}
-               @if (isImageSelected) {<div class="panel-heading assets-heading"><span>تحرير الصورة</span></div><button class="secondary-button" (click)="fitSelectedImage()">ملاءمة الصورة للكانفاس</button><button class="secondary-button" [disabled]="backgroundRemovalBusy" (click)="removeSelectedImageBackground()">{{ backgroundRemovalBusy ? 'جارٍ إزالة الخلفية…' : 'إزالة خلفية الصورة' }}</button><small class="ai-note">تتم المعالجة على جهازك. أول استخدام يحتاج تنزيل النموذج المجاني.</small><label class="field-label">تعتيم الصورة <b>{{ (imageBrightness * 100).toFixed(0) }}%</b></label><input class="range" type="range" min="0.25" max="1.5" step="0.05" [value]="imageBrightness" (input)="setImageBrightness($event)"><label class="field-label">تغبيش الصورة <b>{{ imageBlur }}</b></label><input class="range" type="range" min="0" max="0.2" step="0.01" [value]="imageBlur" (input)="setImageBlur($event)"><button class="secondary-button" (click)="addTextBackdrop()">إضافة طبقة شفافة خلف النص</button>}
+               @if (isImageSelected) {<div class="panel-heading assets-heading"><span>تحرير الصورة</span></div><button class="secondary-button" (click)="fitSelectedImage()">ملاءمة الصورة للكانفاس</button><div class="background-removal"><b>إزالة خلفية الصورة</b><small>اضغطي الزر لمعالجة الصورة وإبقاء العنصر فقط.</small><button class="background-removal-button" [disabled]="backgroundRemovalBusy" (click)="removeSelectedImageBackground()">{{ backgroundRemovalBusy ? 'جارٍ إزالة الخلفية…' : '✦ إزالة الخلفية مجاناً' }}</button><small class="ai-note">المعالجة على جهازك. أول مرة تحتاج إنترنت لتنزيل النموذج.</small></div><label class="field-label">تعتيم الصورة <b>{{ (imageBrightness * 100).toFixed(0) }}%</b></label><input class="range" type="range" min="0.25" max="1.5" step="0.05" [value]="imageBrightness" (input)="setImageBrightness($event)"><label class="field-label">تغبيش الصورة <b>{{ imageBlur }}</b></label><input class="range" type="range" min="0" max="0.2" step="0.01" [value]="imageBlur" (input)="setImageBlur($event)"><button class="secondary-button" (click)="addTextBackdrop()">إضافة طبقة شفافة خلف النص</button>}
               <label class="field-label">الشفافية <b>{{ (selectedOpacity * 100).toFixed(0) }}%</b></label><input class="range" type="range" min="0.1" max="1" step="0.05" [value]="selectedOpacity" (input)="updateOpacity($event)">
               <div class="field-label">الموضع <span class="subtle">بكسل</span></div><div class="position-row"><label>X<input type="number" [value]="selected.left || 0" (change)="updatePosition('left',$event)"></label><label>Y<input type="number" [value]="selected.top || 0" (change)="updatePosition('top',$event)"></label></div>
               <button class="delete-button" (click)="deleteSelected()">⌫ <span>حذف العنصر</span></button>
@@ -105,7 +105,7 @@ export class App implements AfterViewInit, OnDestroy {
   brandName = localStorage.getItem('la-luna-brand-name') || '';
   brandColor = localStorage.getItem('la-luna-brand-color') || '#d9b574';
   aiPrompt = '';
-  aiApiKey = '';
+  aiApiKey = localStorage.getItem('la-luna-gemini-api-key') || '';
   aiBusy = false;
   selected: FabricObject | null = null;
   selectedText = '';
@@ -214,31 +214,29 @@ export class App implements AfterViewInit, OnDestroy {
   applyStyle(style: string) { for (const object of this.canvas.getObjects()) if (object instanceof IText) { object.set({ fontFamily: style === 'luxury' ? 'Georgia' : style === 'playful' ? 'Tajawal' : 'Cairo', fontWeight: style === 'minimal' ? 'normal' : 'bold', charSpacing: style === 'luxury' ? 35 : 0 }); } this.canvas.requestRenderAll(); this.changed(); }
   updateBrandName(event: Event) { this.brandName = (event.target as HTMLInputElement).value; localStorage.setItem('la-luna-brand-name', this.brandName); }
   updateBrandColor(event: Event) { this.brandColor = (event.target as HTMLInputElement).value; localStorage.setItem('la-luna-brand-color', this.brandColor); }
+  updateAiApiKey(event: Event) { this.aiApiKey = (event.target as HTMLInputElement).value; localStorage.setItem('la-luna-gemini-api-key', this.aiApiKey); }
   addBrandName() { if (!this.brandName.trim()) { this.toast('اكتب اسم النشاط أولاً ليُحفظ ضمن الهوية.'); return; } const object = new IText(this.brandName.trim(), { left: this.width / 2, top: this.height * 0.82, originX: 'center', originY: 'center', width: this.width * 0.76, fontFamily: 'Cairo', fontSize: 36, fill: this.brandColor, textAlign: 'center', direction: 'rtl' }); this.canvas.add(object); this.canvas.setActiveObject(object); this.changed(); }
   async generateDesignWithAI() {
-    if (!this.aiApiKey.trim()) { this.toast('أدخل مفتاح OpenAI API الخاص بك لتفعيل إنشاء التصميم بالذكاء الاصطناعي.'); return; }
+    if (!this.aiApiKey.trim()) { this.toast('أدخل مفتاح Gemini API لتفعيل إنشاء التصميم بالذكاء الاصطناعي.'); return; }
     if (!this.aiPrompt.trim()) { this.toast('اكتب وصفاً للتصميم الذي تريده أولاً.'); return; }
     this.aiBusy = true;
     try {
-      const response = await fetch('https://api.openai.com/v1/chat/completions', {
+      const response = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${this.aiApiKey.trim()}` },
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': this.aiApiKey.trim() },
         body: JSON.stringify({
-          model: 'gpt-4o-mini',
-          response_format: { type: 'json_object' },
-          messages: [
-            { role: 'system', content: 'Create a polished social media graphic concept for an Arabic-speaking small business. Reply only as JSON with keys title (Arabic, concise, may contain newline), subtitle (Arabic, concise), background, foreground, accent (hex colors). Ensure strong contrast and tasteful harmonious colors.' },
-            { role: 'user', content: this.aiPrompt.trim() }
-          ]
+          systemInstruction: { parts: [{ text: 'Create a polished social media graphic concept for an Arabic-speaking small business. Reply only with valid JSON, no markdown, with keys title (Arabic, concise, may contain newline), subtitle (Arabic, concise), background, foreground, accent (hex colors). Ensure strong contrast and tasteful harmonious colors.' }] },
+          contents: [{ parts: [{ text: this.aiPrompt.trim() }] }],
+          generationConfig: { responseMimeType: 'application/json', responseSchema: { type: 'OBJECT', properties: { title: { type: 'STRING' }, subtitle: { type: 'STRING' }, background: { type: 'STRING' }, foreground: { type: 'STRING' }, accent: { type: 'STRING' } }, required: ['title', 'subtitle', 'background', 'foreground', 'accent'] } }
         })
       });
       if (!response.ok) {
-        if (response.status === 401) throw new Error('مفتاح API غير صحيح. تحقق منه في حساب OpenAI.');
-        if (response.status === 429) throw new Error('تم تجاوز حد الاستخدام أو الرصيد. تحقق من حساب OpenAI.');
-        throw new Error(`تعذر الاتصال بخدمة OpenAI (${response.status}).`);
+        if (response.status === 400 || response.status === 403 || response.status === 401) throw new Error('تعذر التحقق من مفتاح Gemini أو صلاحية Gemini API. تحقق من المفتاح في Google AI Studio.');
+        if (response.status === 429) throw new Error('تم تجاوز حد استخدام Gemini. تحقق من الحصة أو الفوترة في حساب Google AI Studio.');
+        throw new Error(`تعذر الاتصال بخدمة Gemini (${response.status}).`);
       }
       const result = await response.json();
-      const raw = result.choices?.[0]?.message?.content;
+      const raw = result.candidates?.[0]?.content?.parts?.map((part: { text?: string }) => part.text || '').join('');
       if (!raw) throw new Error('لم ترجع خدمة AI اقتراحاً صالحاً.');
       const design = JSON.parse(raw) as { title?: string; subtitle?: string; background?: string; foreground?: string; accent?: string };
       const safeColor = (value: string | undefined, fallback: string) => value && /^#[\da-f]{6}$/i.test(value) ? value : fallback;
