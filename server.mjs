@@ -51,7 +51,7 @@ async function gemini(request, response) {
   const controller = new AbortController();
   try {
     response.on('close', () => { if (!response.writableEnded) controller.abort(); });
-    const result = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent', {
+    const result = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
       body: JSON.stringify({
