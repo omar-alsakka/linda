@@ -43,9 +43,15 @@ type SavedProject = { json: string; width: number; height: number };
             <div class="palette-row"><button class="palette palette-sand" aria-label="ألوان رملية" (click)="applyPalette('sand')"></button><button class="palette palette-rose" aria-label="ألوان وردية" (click)="applyPalette('rose')"></button><button class="palette palette-olive" aria-label="ألوان زيتونية" (click)="applyPalette('olive')"></button><button class="palette palette-night" aria-label="ألوان ليلية" (click)="applyPalette('night')"></button></div>
             <div class="style-row"><button (click)="applyStyle('minimal')">بسيط</button><button (click)="applyStyle('luxury')">فاخر</button><button (click)="applyStyle('playful')">مرح</button></div>
             <div class="brand-fields"><label class="field-label">هوية العميل</label><input aria-label="اسم النشاط" placeholder="اسم النشاط التجاري" [value]="brandName" (input)="updateBrandName($event)"><input aria-label="لون العلامة التجارية" type="color" [value]="brandColor" (input)="updateBrandColor($event)"><button (click)="addBrandName()">إضافة الاسم للتصميم</button></div>
-            <div class="panel-heading assets-heading"><span>مساعد النصوص</span><span class="sample-tag">عربي</span></div>
-            <select class="wide-select" aria-label="نوع النص المقترح" #copyType><option value="opening">افتتاح</option><option value="offer">عرض</option><option value="hiring">توظيف</option><option value="coffee">مقهى</option><option value="event">فعالية</option></select>
-            <button class="secondary-button" (click)="suggestCopy(copyType.value)">اقترح عبارة وأضفها</button>
+            <div class="panel-heading assets-heading"><span>استوديو التصميم بالذكاء الاصطناعي</span><span class="sample-tag">AI</span></div>
+            <div class="ai-assistant">
+              <p>اكتب وصف التصميم وسيقترح لك عنواناً ونصاً وألواناً ويجهزها على اللوحة.</p>
+              <textarea rows="3" aria-label="وصف التصميم المطلوب" placeholder="مثال: إعلان افتتاح مقهى بألوان دافئة وأسلوب أنيق" [value]="aiPrompt" (input)="aiPrompt = $any($event.target).value"></textarea>
+              <label class="field-label">مفتاح OpenAI API <span class="subtle">لا يُحفظ</span></label>
+              <input class="ai-key" type="password" autocomplete="off" placeholder="sk-..." [value]="aiApiKey" (input)="aiApiKey = $any($event.target).value">
+              <small class="ai-note">يتطلب مفتاح OpenAI خاصاً بك. استخدام API قد يكون مدفوعاً؛ لا تضع مفتاحاً مشتركاً أو عاماً هنا.</small>
+              <button class="secondary-button ai-button" [disabled]="aiBusy" (click)="generateDesignWithAI()">{{ aiBusy ? 'جارٍ إنشاء التصميم…' : '✦ أنشئ اقتراحاً بالذكاء الاصطناعي' }}</button>
+            </div>
            <div class="panel-heading assets-heading"><span>ملصقات تجريبية</span><span class="sample-tag">عينات</span></div>
            <div class="sticker-grid"><button (click)="addSticker('worker')">عامل بناء<small>SVG</small></button><button (click)="addSticker('coffee')">كوب قهوة<small>SVG</small></button><button (click)="addSticker('pastry')">حلوى<small>SVG</small></button><button (click)="addSticker('warning')">تحذير<small>SVG</small></button><button (click)="addSticker('arrow')">سهم تنبيه<small>SVG</small></button></div>
           <div class="panel-footer"><span class="footer-orbit">◌</span><span>ملفاتك تبقى على جهازك</span></div>
@@ -96,6 +102,9 @@ export class App implements AfterViewInit, OnDestroy {
   previewMode = false;
   brandName = localStorage.getItem('la-luna-brand-name') || '';
   brandColor = localStorage.getItem('la-luna-brand-color') || '#d9b574';
+  aiPrompt = '';
+  aiApiKey = '';
+  aiBusy = false;
   selected: FabricObject | null = null;
   selectedText = '';
   selectedColor = '#24231f';
@@ -200,7 +209,59 @@ export class App implements AfterViewInit, OnDestroy {
   updateBrandName(event: Event) { this.brandName = (event.target as HTMLInputElement).value; localStorage.setItem('la-luna-brand-name', this.brandName); }
   updateBrandColor(event: Event) { this.brandColor = (event.target as HTMLInputElement).value; localStorage.setItem('la-luna-brand-color', this.brandColor); }
   addBrandName() { if (!this.brandName.trim()) { this.toast('اكتب اسم النشاط أولاً ليُحفظ ضمن الهوية.'); return; } const object = new IText(this.brandName.trim(), { left: this.width / 2, top: this.height * 0.82, originX: 'center', originY: 'center', width: this.width * 0.76, fontFamily: 'Cairo', fontSize: 36, fill: this.brandColor, textAlign: 'center', direction: 'rtl' }); this.canvas.add(object); this.canvas.setActiveObject(object); this.changed(); }
-  suggestCopy(kind: string) { const suggestions: Record<string, string[]> = { opening: ['قريباً نفتح أبوابنا لكم', 'مكانكم الجديد صار أقرب'], offer: ['دلّلوا أنفسكم بعرضنا الجديد', 'اختاروا المفضل عندكم بسعر أحلى'], hiring: ['موهبتك مكانها معنا', 'انضم لفريق يصنع الفرق'], coffee: ['رشفة قهوة ومزاج رايق', 'قهوة محضّرة على ذوقكم'], event: ['ننتظركم لنصنع ذكرى جميلة', 'موعدنا أجمل بوجودكم'] }; const choices = suggestions[kind] || suggestions['opening']; this.addText(choices[Math.floor(Math.random() * choices.length)], 'body'); }
+  async generateDesignWithAI() {
+    if (!this.aiApiKey.trim()) { this.toast('أدخل مفتاح OpenAI API الخاص بك لتفعيل إنشاء التصميم بالذكاء الاصطناعي.'); return; }
+    if (!this.aiPrompt.trim()) { this.toast('اكتب وصفاً للتصميم الذي تريده أولاً.'); return; }
+    this.aiBusy = true;
+    try {
+      const response = await fetch('https://api.openai.com/v1/chat/completions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${this.aiApiKey.trim()}` },
+        body: JSON.stringify({
+          model: 'gpt-4o-mini',
+          response_format: { type: 'json_object' },
+          messages: [
+            { role: 'system', content: 'Create a polished social media graphic concept for an Arabic-speaking small business. Reply only as JSON with keys title (Arabic, concise, may contain newline), subtitle (Arabic, concise), background, foreground, accent (hex colors). Ensure strong contrast and tasteful harmonious colors.' },
+            { role: 'user', content: this.aiPrompt.trim() }
+          ]
+        })
+      });
+      if (!response.ok) {
+        if (response.status === 401) throw new Error('مفتاح API غير صحيح. تحقق منه في حساب OpenAI.');
+        if (response.status === 429) throw new Error('تم تجاوز حد الاستخدام أو الرصيد. تحقق من حساب OpenAI.');
+        throw new Error(`تعذر الاتصال بخدمة OpenAI (${response.status}).`);
+      }
+      const result = await response.json();
+      const raw = result.choices?.[0]?.message?.content;
+      if (!raw) throw new Error('لم ترجع خدمة AI اقتراحاً صالحاً.');
+      const design = JSON.parse(raw) as { title?: string; subtitle?: string; background?: string; foreground?: string; accent?: string };
+      const safeColor = (value: string | undefined, fallback: string) => value && /^#[\da-f]{6}$/i.test(value) ? value : fallback;
+      const title = typeof design.title === 'string' ? design.title.slice(0, 100) : 'عنوان تصميمك';
+      const subtitle = typeof design.subtitle === 'string' ? design.subtitle.slice(0, 140) : '';
+      const background = safeColor(design.background, '#f2e7d5');
+      const foreground = safeColor(design.foreground, '#292722');
+      const accent = safeColor(design.accent, '#d9b574');
+      this.canvas.clear();
+      this.canvas.backgroundColor = background;
+      const centerX = this.width / 2;
+      const heading = new IText(title, { left: centerX, top: this.height * 0.39, width: this.width * 0.8, originX: 'center', originY: 'center', fontFamily: 'Cairo', fontSize: Math.min(92, this.width * 0.085), fontWeight: 'bold', fill: foreground, textAlign: 'center', direction: 'rtl', lineHeight: 1.15 });
+      this.canvas.add(new Rect({ left: centerX, top: this.height * 0.24, originX: 'center', originY: 'center', width: this.width * 0.2, height: Math.max(6, this.width * 0.006), fill: accent, rx: 3, ry: 3 }), heading);
+      this.layerNames.set(heading, 'عنوان مقترح بالذكاء الاصطناعي');
+      if (subtitle) {
+        const detail = new IText(subtitle, { left: centerX, top: this.height * 0.65, width: this.width * 0.8, originX: 'center', originY: 'center', fontFamily: 'Tajawal', fontSize: Math.min(42, this.width * 0.04), fill: accent, textAlign: 'center', direction: 'rtl' });
+        this.canvas.add(detail);
+        this.layerNames.set(detail, 'نص مقترح بالذكاء الاصطناعي');
+      }
+      this.canvas.setActiveObject(heading);
+      this.syncSelection();
+      this.canvas.requestRenderAll();
+      this.fitCanvas();
+      this.changed();
+      this.toast('جهّز الذكاء الاصطناعي اقتراحك. عدّل النصوص والألوان من لوحة الخصائص.');
+    } catch (error) {
+      this.toast(error instanceof Error ? error.message : 'تعذر إنشاء التصميم. تحقق من اتصال الإنترنت ومفتاح API.');
+    } finally { this.aiBusy = false; }
+  }
   fitSelectedImage() { if (!(this.selected instanceof FabricImage)) return; const scale = Math.max(this.width / (this.selected.width || 1), this.height / (this.selected.height || 1)); this.selected.set({ left: (this.width - (this.selected.width || 1) * scale) / 2, top: (this.height - (this.selected.height || 1) * scale) / 2, scaleX: scale, scaleY: scale }); this.selected.setCoords(); this.canvas.requestRenderAll(); this.changed(); }
   setImageBrightness(event: Event) { this.imageBrightness = Number((event.target as HTMLInputElement).value); this.applyImageFilters(); }
   setImageBlur(event: Event) { this.imageBlur = Number((event.target as HTMLInputElement).value); this.applyImageFilters(); }
