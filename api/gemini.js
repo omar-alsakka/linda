@@ -34,7 +34,15 @@ module.exports = async function handler(request, response) {
       }),
       signal: controller.signal
     });
-    if (!result.ok) return response.status(result.status === 429 ? 429 : 502).json({ error: 'Gemini request failed' });
+    if (!result.ok) {
+      const details = await result.json().catch(() => null);
+      const providerMessage = details?.error?.message;
+      const message = typeof providerMessage === 'string'
+        ? providerMessage.replace(/AIza[\w-]{30,}/g, '[redacted]').slice(0, 400)
+        : 'Gemini request failed';
+      const status = result.status === 429 ? 429 : result.status === 400 ? 400 : 502;
+      return response.status(status).json({ error: message });
+    }
 
     const data = await result.json();
     const text = data.candidates?.[0]?.content?.parts?.map(part => part.text || '').join('');
