@@ -220,6 +220,7 @@ export class App implements AfterViewInit, OnDestroy {
     const controller = new AbortController();
     this.aiAbortController = controller;
     this.aiBusy = true;
+    const timeout = setTimeout(() => controller.abort(new DOMException('انتهت مهلة إنشاء الاقتراح.', 'TimeoutError')), 45_000);
     try {
       const response = await fetch('/api/gemini', {
         method: 'POST',
@@ -232,6 +233,7 @@ export class App implements AfterViewInit, OnDestroy {
       if (!response.ok) {
         if (response.status === 503) throw new Error('خدمة Gemini غير مهيأة على الخادم بعد.');
         if (response.status === 429) throw new Error('تم تجاوز حد استخدام Gemini. تحقق من الحصة أو الفوترة في حساب Google AI Studio.');
+        if (response.status === 504) throw new Error('استغرق إنشاء الاقتراح وقتاً أطول من المتوقع. جرّب وصفاً أقصر بعد قليل.');
         throw new Error(`تعذر الاتصال بخدمة Gemini (${response.status}).`);
       }
       const result = await response.json();
@@ -267,9 +269,13 @@ export class App implements AfterViewInit, OnDestroy {
       this.changed();
       this.toast('جهّز الذكاء الاصطناعي اقتراحك. عدّل النصوص والألوان من لوحة الخصائص.');
     } catch (error) {
+      if (controller.signal.reason?.name === 'TimeoutError') {
+        this.toast('استغرق إنشاء الاقتراح وقتاً أطول من المتوقع. جرّب وصفاً أقصر بعد قليل.');
+        return;
+      }
       if (controller.signal.aborted) return;
       this.toast(error instanceof Error ? error.message : 'تعذر إنشاء التصميم. تحقق من اتصال الإنترنت.');
-    } finally { if (this.aiAbortController === controller) { this.aiAbortController = undefined; this.aiBusy = false; } }
+    } finally { clearTimeout(timeout); if (this.aiAbortController === controller) { this.aiAbortController = undefined; this.aiBusy = false; } }
   }
   cancelAIGeneration() { this.aiAbortController?.abort(); this.aiAbortController = undefined; this.aiBusy = false; this.toast('تم إلغاء إنشاء الاقتراح.'); }
   fitSelectedImage() { if (!(this.selected instanceof FabricImage)) return; const scale = Math.max(this.width / (this.selected.width || 1), this.height / (this.selected.height || 1)); this.selected.set({ left: (this.width - (this.selected.width || 1) * scale) / 2, top: (this.height - (this.selected.height || 1) * scale) / 2, scaleX: scale, scaleY: scale }); this.selected.setCoords(); this.canvas.requestRenderAll(); this.changed(); }

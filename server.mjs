@@ -48,8 +48,8 @@ async function gemini(request, response) {
     return send(response, 400, JSON.stringify({ error: 'Prompt must be 1-1000 characters' }));
   }
 
+  const controller = new AbortController();
   try {
-    const controller = new AbortController();
     response.on('close', () => { if (!response.writableEnded) controller.abort(); });
     const result = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent', {
       method: 'POST',
@@ -59,7 +59,7 @@ async function gemini(request, response) {
         contents: [{ parts: [{ text: prompt.trim() }] }],
         generationConfig: { thinkingConfig: { thinkingBudget: 0 }, responseMimeType: 'application/json', responseSchema: { type: 'OBJECT', properties: { title: { type: 'STRING' }, subtitle: { type: 'STRING' }, background: { type: 'STRING' }, foreground: { type: 'STRING' }, accent: { type: 'STRING' } }, required: ['title', 'subtitle', 'background', 'foreground', 'accent'] } }
       }),
-      signal: AbortSignal.any([controller.signal, AbortSignal.timeout(20_000)])
+      signal: AbortSignal.any([controller.signal, AbortSignal.timeout(40_000)])
     });
     if (!result.ok) {
       const status = result.status === 429 ? 429 : result.status === 400 || result.status === 401 || result.status === 403 ? 502 : 502;
@@ -69,7 +69,9 @@ async function gemini(request, response) {
     const text = data.candidates?.[0]?.content?.parts?.map(part => part.text || '').join('');
     if (!text) return send(response, 502, JSON.stringify({ error: 'Gemini returned no result' }));
     return send(response, 200, JSON.stringify({ candidates: [{ content: { parts: [{ text }] } }] }));
-  } catch {
+  } catch (error) {
+    if (error?.name === 'TimeoutError') return send(response, 504, JSON.stringify({ error: 'Gemini request timed out' }));
+    if (controller.signal.aborted) return;
     return send(response, 502, JSON.stringify({ error: 'Gemini request failed' }));
   }
 }
