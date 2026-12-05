@@ -1,7 +1,6 @@
 import { AfterViewInit, Component, ElementRef, OnDestroy, ViewChild } from '@angular/core';
 import { Canvas, Circle, FabricImage, FabricObject, IText, Line, PencilBrush, Point, Rect, Shadow, Triangle, filters, loadSVGFromString, util } from 'fabric';
 import { openDB, IDBPDatabase } from 'idb';
-import type { BackgroundRemovalPipeline } from '@huggingface/transformers';
 
 type SavedProject = { json: string; width: number; height: number };
 
@@ -50,7 +49,7 @@ type SavedProject = { json: string; width: number; height: number };
               <p>اكتب وصف التصميم وسيقترح لك عنواناً ونصاً وألواناً ويجهزها على اللوحة.</p>
               <textarea rows="3" aria-label="وصف التصميم المطلوب" placeholder="مثال: إعلان افتتاح مقهى بألوان دافئة وأسلوب أنيق" [value]="aiPrompt" (input)="aiPrompt = $any($event.target).value"></textarea>
                <small class="ai-note">يستخدم الموقع Gemini بشكل مشترك. المفتاح محفوظ على الخادم ولا يظهر في هذا المتصفح.</small>
-              <button class="secondary-button ai-button" [disabled]="aiBusy" (click)="generateDesignWithAI()">{{ aiBusy ? 'جارٍ إنشاء التصميم…' : '✦ أنشئ اقتراحاً بالذكاء الاصطناعي' }}</button>
+               <button class="secondary-button ai-button" [class.ai-cancel-button]="aiBusy" (click)="aiBusy ? cancelAIGeneration() : generateDesignWithAI()">{{ aiBusy ? 'إلغاء إنشاء الاقتراح' : '✦ أنشئ اقتراحاً بالذكاء الاصطناعي' }}</button>
             </div>
            <div class="panel-heading assets-heading"><span>ملصقات تجريبية</span><span class="sample-tag">عينات</span></div>
            <div class="sticker-grid"><button (click)="addSticker('worker')">عامل بناء<small>SVG</small></button><button (click)="addSticker('coffee')">كوب قهوة<small>SVG</small></button><button (click)="addSticker('pastry')">حلوى<small>SVG</small></button><button (click)="addSticker('warning')">تحذير<small>SVG</small></button><button (click)="addSticker('arrow')">سهم تنبيه<small>SVG</small></button></div>
@@ -59,7 +58,7 @@ type SavedProject = { json: string; width: number; height: number };
 
         <section class="stage" [class.preview-stage]="previewMode">
           <div class="stage-meta"><div><span class="eyebrow">مساحة العمل</span><strong>{{ width }} × {{ height }} <small>px</small></strong></div><div class="zoom-controls"><button aria-label="تصغير" (click)="zoom(-0.1)">−</button><span>{{ (zoomLevel * 100).toFixed(0) }}%</span><button aria-label="تكبير" (click)="zoom(0.1)">+</button><button aria-label="ملاءمة الشاشة" title="ملاءمة الشاشة" (click)="fitCanvas()">⤢</button></div></div>
-          <div class="canvas-area" #stage (wheel)="wheelZoom($event)"><div class="canvas-wrap" [style.width.px]="displayWidth" [style.height.px]="displayHeight"><canvas #canvasEl></canvas></div></div>
+          <div class="canvas-area" #canvasArea (wheel)="wheelZoom($event)"><div class="canvas-wrap" [style.width.px]="displayWidth" [style.height.px]="displayHeight"><canvas #canvasEl></canvas></div></div>
           <div class="stage-bottom"><span><i class="live-dot"></i> جاهز للتصميم</span><span>اسحب العناصر لتغيير موضعها</span></div>
         </section>
 
@@ -69,7 +68,7 @@ type SavedProject = { json: string; width: number; height: number };
               <label class="field-label">النص</label><textarea rows="2" [value]="selectedText" (input)="updateText($event)" placeholder="اكتب النص هنا"></textarea>
               <label class="field-label">لون العنصر</label><div class="color-row"><input type="color" [value]="selectedColor" (input)="updateColor($event)"><span>{{ selectedColor }}</span><button (click)="updateColorValue('#d9b574')">ذهبي</button></div>
               @if (isTextSelected) {<label class="field-label">حجم الخط <b>{{ selectedFontSize }} px</b></label><input class="range" type="range" min="16" max="160" [value]="selectedFontSize" (input)="updateFontSize($event)"><label class="field-label">نوع الخط</label><select class="wide-select" [value]="selectedFontFamily" (change)="updateFont($event)"><option value="Cairo">Cairo</option><option value="Tajawal">Tajawal</option><option value="Tahoma">Tahoma</option><option value="Arial">Arial</option></select><div class="align-row"><button aria-label="محاذاة يمين" (click)="alignText('right')">≡</button><button aria-label="توسيط" (click)="alignText('center')">☰</button><button aria-label="محاذاة يسار" (click)="alignText('left')">≡</button><button [class.active]="isBold" (click)="toggleBold()"><b>B</b></button></div><label class="field-label">تباعد الأسطر</label><input class="range" type="range" min="0.8" max="2" step="0.1" [value]="selectedLineHeight" (input)="updateLineHeight($event)"><label class="field-label">حد النص</label><div class="color-row"><input type="color" [value]="selectedStroke" (input)="updateTextStroke($event)"><span>لون الحد</span><input aria-label="سماكة الحد" type="range" min="0" max="12" step="1" [value]="selectedStrokeWidth" (input)="updateTextStrokeWidth($event)"></div><label class="check-row"><input type="checkbox" [checked]="hasTextShadow" (change)="toggleTextShadow($event)"> ظل للنص</label><label class="check-row"><input type="checkbox" [checked]="hasTextBackground" (change)="toggleTextBackground($event)"> خلفية شفافة للنص</label>}
-               @if (isImageSelected) {<div class="panel-heading assets-heading"><span>تحرير الصورة</span></div><button class="secondary-button" (click)="fitSelectedImage()">ملاءمة الصورة للكانفاس</button><div class="background-removal"><b>إزالة خلفية الصورة</b><small>اضغطي الزر لمعالجة الصورة وإبقاء العنصر فقط.</small><button class="background-removal-button" [disabled]="backgroundRemovalBusy" (click)="removeSelectedImageBackground()">{{ backgroundRemovalBusy ? 'جارٍ إزالة الخلفية…' : '✦ إزالة الخلفية مجاناً' }}</button><small class="ai-note">المعالجة على جهازك. أول مرة تحتاج إنترنت لتنزيل النموذج.</small></div><label class="field-label">تعتيم الصورة <b>{{ (imageBrightness * 100).toFixed(0) }}%</b></label><input class="range" type="range" min="0.25" max="1.5" step="0.05" [value]="imageBrightness" (input)="setImageBrightness($event)"><label class="field-label">تغبيش الصورة <b>{{ imageBlur }}</b></label><input class="range" type="range" min="0" max="0.2" step="0.01" [value]="imageBlur" (input)="setImageBlur($event)"><button class="secondary-button" (click)="addTextBackdrop()">إضافة طبقة شفافة خلف النص</button>}
+               @if (isImageSelected) {<div class="panel-heading assets-heading"><span>تحرير الصورة</span></div><button class="secondary-button" (click)="fitSelectedImage()">ملاءمة الصورة للكانفاس</button><div class="background-removal"><b>إزالة خلفية الصورة</b><small>اضغطي الزر لمعالجة الصورة وإبقاء العنصر فقط.</small><button class="background-removal-button" [disabled]="backgroundRemovalBusy" (click)="removeSelectedImageBackground()">{{ backgroundRemovalBusy ? backgroundRemovalStatus : '✦ إزالة الخلفية مجاناً' }}</button><small class="ai-note">المعالجة على جهازك في الخلفية. أول مرة فقط تحتاج إنترنت لتنزيل النموذج.</small></div><label class="field-label">تعتيم الصورة <b>{{ (imageBrightness * 100).toFixed(0) }}%</b></label><input class="range" type="range" min="0.25" max="1.5" step="0.05" [value]="imageBrightness" (input)="setImageBrightness($event)"><label class="field-label">تغبيش الصورة <b>{{ imageBlur }}</b></label><input class="range" type="range" min="0" max="0.2" step="0.01" [value]="imageBlur" (input)="setImageBlur($event)"><button class="secondary-button" (click)="addTextBackdrop()">إضافة طبقة شفافة خلف النص</button>}
               <label class="field-label">الشفافية <b>{{ (selectedOpacity * 100).toFixed(0) }}%</b></label><input class="range" type="range" min="0.1" max="1" step="0.05" [value]="selectedOpacity" (input)="updateOpacity($event)">
               <div class="field-label">الموضع <span class="subtle">بكسل</span></div><div class="position-row"><label>X<input type="number" [value]="selected.left || 0" (change)="updatePosition('left',$event)"></label><label>Y<input type="number" [value]="selected.top || 0" (change)="updatePosition('top',$event)"></label></div>
               <button class="delete-button" (click)="deleteSelected()">⌫ <span>حذف العنصر</span></button>
@@ -90,7 +89,7 @@ type SavedProject = { json: string; width: number; height: number };
 })
 export class App implements AfterViewInit, OnDestroy {
   @ViewChild('canvasEl') canvasEl!: ElementRef<HTMLCanvasElement>;
-  @ViewChild('stage') stage!: ElementRef<HTMLElement>;
+  @ViewChild('canvasArea') canvasArea!: ElementRef<HTMLElement>;
   canvas!: Canvas;
   width = 1080;
   height = 1080;
@@ -104,6 +103,7 @@ export class App implements AfterViewInit, OnDestroy {
   brandColor = localStorage.getItem('la-luna-brand-color') || '#d9b574';
   aiPrompt = '';
   aiBusy = false;
+  private aiAbortController?: AbortController;
   selected: FabricObject | null = null;
   selectedText = '';
   selectedColor = '#24231f';
@@ -116,6 +116,7 @@ export class App implements AfterViewInit, OnDestroy {
   imageBlur = 0;
   drawingColor = '#a98148';
   backgroundRemovalBusy = false;
+  backgroundRemovalStatus = 'جارٍ إزالة الخلفية…';
   selectedOpacity = 1;
   isTextSelected = false;
   get hasTextShadow() { return this.selected instanceof IText && !!this.selected.shadow; }
@@ -133,7 +134,7 @@ export class App implements AfterViewInit, OnDestroy {
   private restoring = false;
   private snapGuides: Line[] = [];
   private readonly layerNames = new WeakMap<FabricObject, string>();
-  private backgroundRemover?: BackgroundRemovalPipeline;
+  private backgroundWorker?: Worker;
   private resizeObserver?: ResizeObserver;
   private readonly onKeyDown = (event: KeyboardEvent) => {
     if (event.ctrlKey && event.key.toLowerCase() === 'z') { event.preventDefault(); event.shiftKey ? this.redo() : this.undo(); }
@@ -154,15 +155,15 @@ export class App implements AfterViewInit, OnDestroy {
     this.canvas.on('path:created', () => this.changed());
     window.addEventListener('keydown', this.onKeyDown);
     this.resizeObserver = new ResizeObserver(() => this.fitCanvas());
-    this.resizeObserver.observe(this.stage.nativeElement);
+    this.resizeObserver.observe(this.canvasArea.nativeElement);
     this.fitCanvas();
     try { this.db = await openDB('la-luna-editor', 1, { upgrade(db) { db.createObjectStore('project'); } }); const saved = await this.db.get('project', 'current') as SavedProject | undefined; if (saved) { this.restoring = true; this.width = saved.width; this.height = saved.height; this.canvas.setDimensions({ width: this.width, height: this.height }); await this.canvas.loadFromJSON(saved.json); this.canvas.renderAll(); this.restoring = false; this.changed(); this.saveState = 'تمت الاستعادة'; } else this.changed(); }
     catch { this.restoring = false; this.toast('تعذر فتح التخزين المحلي. سيبقى تصميمك متاحاً في هذه الجلسة.'); }
   }
 
-  ngOnDestroy() { window.removeEventListener('keydown', this.onKeyDown); this.resizeObserver?.disconnect(); clearTimeout(this.saveTimer); clearTimeout(this.noticeTimer); this.canvas?.dispose(); this.db?.close(); }
+  ngOnDestroy() { window.removeEventListener('keydown', this.onKeyDown); this.resizeObserver?.disconnect(); this.aiAbortController?.abort(); this.backgroundWorker?.terminate(); clearTimeout(this.saveTimer); clearTimeout(this.noticeTimer); this.canvas?.dispose(); this.db?.close(); }
 
-  fitCanvas() { if (!this.stage) return; const box = this.stage.nativeElement.getBoundingClientRect(); this.zoomLevel = Math.min((box.width - 80) / this.width, (box.height - 100) / this.height, 0.72); this.setDisplaySize(); }
+  fitCanvas() { if (!this.canvasArea) return; const area = this.canvasArea.nativeElement; const style = getComputedStyle(area); const availableWidth = area.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight); const availableHeight = area.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom); this.zoomLevel = Math.max(0.01, Math.min(availableWidth / this.width, availableHeight / this.height)); this.setDisplaySize(); }
   zoom(delta: number) { this.zoomLevel = Math.max(0.15, Math.min(1.2, this.zoomLevel + delta)); this.setDisplaySize(); }
   wheelZoom(event: WheelEvent) { if (event.ctrlKey) { event.preventDefault(); this.zoom(event.deltaY < 0 ? 0.05 : -0.05); } }
   private setDisplaySize() { this.displayWidth = Math.round(this.width * this.zoomLevel); this.displayHeight = Math.round(this.height * this.zoomLevel); if (this.canvas) this.canvas.setDimensions({ width: this.displayWidth, height: this.displayHeight }, { cssOnly: true }); }
@@ -215,11 +216,14 @@ export class App implements AfterViewInit, OnDestroy {
   addBrandName() { if (!this.brandName.trim()) { this.toast('اكتب اسم النشاط أولاً ليُحفظ ضمن الهوية.'); return; } const object = new IText(this.brandName.trim(), { left: this.width / 2, top: this.height * 0.82, originX: 'center', originY: 'center', width: this.width * 0.76, fontFamily: 'Cairo', fontSize: 36, fill: this.brandColor, textAlign: 'center', direction: 'rtl' }); this.canvas.add(object); this.canvas.setActiveObject(object); this.changed(); }
   async generateDesignWithAI() {
     if (!this.aiPrompt.trim()) { this.toast('اكتب وصفاً للتصميم الذي تريده أولاً.'); return; }
+    const controller = new AbortController();
+    this.aiAbortController = controller;
     this.aiBusy = true;
     try {
       const response = await fetch('/api/gemini', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
         body: JSON.stringify({
           prompt: this.aiPrompt.trim()
         })
@@ -239,11 +243,16 @@ export class App implements AfterViewInit, OnDestroy {
       const background = safeColor(design.background, '#f2e7d5');
       const foreground = safeColor(design.foreground, '#292722');
       const accent = safeColor(design.accent, '#d9b574');
-      this.canvas.clear();
-      this.canvas.backgroundColor = background;
+      if (controller.signal.aborted) return;
       const centerX = this.width / 2;
+      const backgroundLayer = new Rect({ left: 0, top: 0, width: this.width, height: this.height, fill: background, selectable: false, evented: false });
+      this.canvas.add(backgroundLayer);
+      this.canvas.sendObjectToBack(backgroundLayer);
+      this.layerNames.set(backgroundLayer, 'خلفية مقترحة بالذكاء الاصطناعي');
       const heading = new IText(title, { left: centerX, top: this.height * 0.39, width: this.width * 0.8, originX: 'center', originY: 'center', fontFamily: 'Cairo', fontSize: Math.min(92, this.width * 0.085), fontWeight: 'bold', fill: foreground, textAlign: 'center', direction: 'rtl', lineHeight: 1.15 });
-      this.canvas.add(new Rect({ left: centerX, top: this.height * 0.24, originX: 'center', originY: 'center', width: this.width * 0.2, height: Math.max(6, this.width * 0.006), fill: accent, rx: 3, ry: 3 }), heading);
+      const rule = new Rect({ left: centerX, top: this.height * 0.24, originX: 'center', originY: 'center', width: this.width * 0.2, height: Math.max(6, this.width * 0.006), fill: accent, rx: 3, ry: 3 });
+      this.canvas.add(rule, heading);
+      this.layerNames.set(rule, 'خط زخرفي مقترح بالذكاء الاصطناعي');
       this.layerNames.set(heading, 'عنوان مقترح بالذكاء الاصطناعي');
       if (subtitle) {
         const detail = new IText(subtitle, { left: centerX, top: this.height * 0.65, width: this.width * 0.8, originX: 'center', originY: 'center', fontFamily: 'Tajawal', fontSize: Math.min(42, this.width * 0.04), fill: accent, textAlign: 'center', direction: 'rtl' });
@@ -257,9 +266,11 @@ export class App implements AfterViewInit, OnDestroy {
       this.changed();
       this.toast('جهّز الذكاء الاصطناعي اقتراحك. عدّل النصوص والألوان من لوحة الخصائص.');
     } catch (error) {
+      if (controller.signal.aborted) return;
       this.toast(error instanceof Error ? error.message : 'تعذر إنشاء التصميم. تحقق من اتصال الإنترنت.');
-    } finally { this.aiBusy = false; }
+    } finally { if (this.aiAbortController === controller) { this.aiAbortController = undefined; this.aiBusy = false; } }
   }
+  cancelAIGeneration() { this.aiAbortController?.abort(); this.aiAbortController = undefined; this.aiBusy = false; this.toast('تم إلغاء إنشاء الاقتراح.'); }
   fitSelectedImage() { if (!(this.selected instanceof FabricImage)) return; const scale = Math.max(this.width / (this.selected.width || 1), this.height / (this.selected.height || 1)); this.selected.set({ left: (this.width - (this.selected.width || 1) * scale) / 2, top: (this.height - (this.selected.height || 1) * scale) / 2, scaleX: scale, scaleY: scale }); this.selected.setCoords(); this.canvas.requestRenderAll(); this.changed(); }
   setImageBrightness(event: Event) { this.imageBrightness = Number((event.target as HTMLInputElement).value); this.applyImageFilters(); }
   setImageBlur(event: Event) { this.imageBlur = Number((event.target as HTMLInputElement).value); this.applyImageFilters(); }
@@ -270,32 +281,62 @@ export class App implements AfterViewInit, OnDestroy {
     const source = image.getElement();
     this.backgroundRemovalBusy = true;
     try {
-      const transformers = await import('@huggingface/transformers');
-      transformers.env.allowLocalModels = false;
-      this.backgroundRemover ??= await transformers.pipeline('background-removal', 'Xenova/modnet', { dtype: 'q8' });
+      const maxDimension = 1024;
+      const scale = Math.min(1, maxDimension / Math.max(image.width || 1, image.height || 1));
       const inputCanvas = document.createElement('canvas');
-      inputCanvas.width = image.width || 1;
-      inputCanvas.height = image.height || 1;
+      inputCanvas.width = Math.max(1, Math.round((image.width || 1) * scale));
+      inputCanvas.height = Math.max(1, Math.round((image.height || 1) * scale));
       const inputContext = inputCanvas.getContext('2d');
       if (!inputContext) throw new Error('Canvas context unavailable');
       inputContext.drawImage(source as CanvasImageSource, 0, 0, inputCanvas.width, inputCanvas.height);
-      const output = await this.backgroundRemover(inputCanvas);
-      const resultCanvas = output.toCanvas() as HTMLCanvasElement;
+      const bitmap = await createImageBitmap(inputCanvas);
+      const result = await this.removeBackgroundInWorker(bitmap, status => this.backgroundRemovalStatus = status);
+      const resultCanvas = document.createElement('canvas');
+      resultCanvas.width = result.width;
+      resultCanvas.height = result.height;
+      const resultContext = resultCanvas.getContext('2d');
+      if (!resultContext) throw new Error('Canvas context unavailable');
+      resultContext.putImageData(new ImageData(new Uint8ClampedArray(result.data), result.width, result.height), 0, 0);
       const replacement = await FabricImage.fromURL(resultCanvas.toDataURL('image/png'));
-      replacement.set({ left: image.left, top: image.top, scaleX: image.scaleX, scaleY: image.scaleY, angle: image.angle, flipX: image.flipX, flipY: image.flipY, opacity: image.opacity });
+      replacement.set({ left: image.left, top: image.top, scaleX: (image.scaleX || 1) / scale, scaleY: (image.scaleY || 1) / scale, angle: image.angle, flipX: image.flipX, flipY: image.flipY, opacity: image.opacity });
       replacement.filters = image.filters;
       replacement.applyFilters();
+      const wasSelected = this.canvas.getActiveObject() === image;
+      if (!this.canvas.getObjects().includes(image)) return;
       this.canvas.remove(image);
       this.canvas.add(replacement);
-      this.canvas.setActiveObject(replacement);
-      this.syncSelection();
+      if (wasSelected) {
+        this.canvas.setActiveObject(replacement);
+        this.syncSelection();
+      }
       this.canvas.requestRenderAll();
       this.changed();
       this.toast('أزيلت الخلفية. يمكنك التراجع لاستعادة الصورة الأصلية.');
     } catch (error) {
       console.error('Background removal failed', error);
-      this.toast('تعذرت إزالة الخلفية. تحقق من اتصال الإنترنت وحاول بصورة أصغر.');
-    } finally { this.backgroundRemovalBusy = false; }
+      this.toast('تعذرت إزالة الخلفية. تحقق من اتصال الإنترنت أو دعم WebGPU في المتصفح.');
+    } finally { this.backgroundRemovalBusy = false; this.backgroundRemovalStatus = 'جارٍ إزالة الخلفية…'; }
+  }
+  private removeBackgroundInWorker(bitmap: ImageBitmap, onStatus: (status: string) => void): Promise<{ data: ArrayBuffer; width: number; height: number }> {
+    this.backgroundWorker ??= new Worker(new URL('./background-removal.worker', import.meta.url), { type: 'module' });
+    const worker = this.backgroundWorker;
+    return new Promise((resolve, reject) => {
+      const onMessage = (event: MessageEvent) => {
+        if (event.data.status) { onStatus(event.data.status); return; }
+        worker.removeEventListener('message', onMessage);
+        worker.removeEventListener('error', onError);
+        if (event.data.error) reject(new Error(event.data.error));
+        else resolve(event.data.result);
+      };
+      const onError = (event: ErrorEvent) => {
+        worker.removeEventListener('message', onMessage);
+        worker.removeEventListener('error', onError);
+        reject(new Error(event.message));
+      };
+      worker.addEventListener('message', onMessage);
+      worker.addEventListener('error', onError);
+      worker.postMessage({ bitmap }, [bitmap]);
+    });
   }
   addTextBackdrop() { const rect = new Rect({ left: this.width * 0.12, top: this.height * 0.36, width: this.width * 0.76, height: this.height * 0.25, fill: 'rgba(0,0,0,0.52)', rx: 18, ry: 18 }); this.canvas.add(rect); this.canvas.sendObjectToBack(rect); this.canvas.setActiveObject(rect); this.layerNames.set(rect, 'خلفية شفافة للنص'); this.changed(); }
   setBackground(color: string) { this.canvas.backgroundColor = color; this.canvas.requestRenderAll(); this.changed(); }

@@ -49,6 +49,8 @@ async function gemini(request, response) {
   }
 
   try {
+    const controller = new AbortController();
+    response.on('close', () => { if (!response.writableEnded) controller.abort(); });
     const result = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
@@ -57,7 +59,7 @@ async function gemini(request, response) {
         contents: [{ parts: [{ text: prompt.trim() }] }],
         generationConfig: { responseMimeType: 'application/json', responseSchema: { type: 'OBJECT', properties: { title: { type: 'STRING' }, subtitle: { type: 'STRING' }, background: { type: 'STRING' }, foreground: { type: 'STRING' }, accent: { type: 'STRING' } }, required: ['title', 'subtitle', 'background', 'foreground', 'accent'] } }
       }),
-      signal: AbortSignal.timeout(30_000)
+      signal: AbortSignal.any([controller.signal, AbortSignal.timeout(30_000)])
     });
     if (!result.ok) {
       const status = result.status === 429 ? 429 : result.status === 400 || result.status === 401 || result.status === 403 ? 502 : 502;
