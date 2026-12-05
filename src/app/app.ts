@@ -49,7 +49,8 @@ type SavedProject = { json: string; width: number; height: number };
               <p>اكتب وصف التصميم وسيقترح لك عنواناً ونصاً وألواناً ويجهزها على اللوحة.</p>
               <textarea rows="3" aria-label="وصف التصميم المطلوب" placeholder="مثال: إعلان افتتاح مقهى بألوان دافئة وأسلوب أنيق" [value]="aiPrompt" (input)="aiPrompt = $any($event.target).value"></textarea>
                <small class="ai-note">يستخدم الموقع Gemini بشكل مشترك. المفتاح محفوظ على الخادم ولا يظهر في هذا المتصفح.</small>
-               <button class="secondary-button ai-button" [class.ai-cancel-button]="aiBusy" (click)="aiBusy ? cancelAIGeneration() : generateDesignWithAI()">{{ aiBusy ? 'إلغاء إنشاء الاقتراح' : '✦ أنشئ اقتراحاً بالذكاء الاصطناعي' }}</button>
+                <button class="secondary-button ai-button" [disabled]="aiBusy" (click)="generateDesignWithAI()">{{ aiBusy ? 'جارٍ تجهيز اقتراحك…' : '✦ أنشئ اقتراحاً بالذكاء الاصطناعي' }}</button>
+                @if (aiBusy) { <button class="secondary-button ai-button" (click)="cancelAIGeneration()">إلغاء الطلب</button> }
             </div>
            <div class="panel-heading assets-heading"><span>ملصقات تجريبية</span><span class="sample-tag">عينات</span></div>
            <div class="sticker-grid"><button (click)="addSticker('worker')">عامل بناء<small>SVG</small></button><button (click)="addSticker('coffee')">كوب قهوة<small>SVG</small></button><button (click)="addSticker('pastry')">حلوى<small>SVG</small></button><button (click)="addSticker('warning')">تحذير<small>SVG</small></button><button (click)="addSticker('arrow')">سهم تنبيه<small>SVG</small></button></div>
