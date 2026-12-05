@@ -1,6 +1,7 @@
 import { AfterViewInit, Component, ElementRef, OnDestroy, ViewChild } from '@angular/core';
 import { Canvas, Circle, FabricImage, FabricObject, IText, Line, PencilBrush, Point, Rect, Shadow, Triangle, filters, loadSVGFromString, util } from 'fabric';
 import { openDB, IDBPDatabase } from 'idb';
+import type { BackgroundRemovalPipeline } from '@huggingface/transformers';
 
 type SavedProject = { json: string; width: number; height: number };
 
@@ -32,6 +33,7 @@ type SavedProject = { json: string; width: number; height: number };
           <button class="tool-item" (click)="addShape('circle')"><span class="tool-icon">◯</span><span><b>دائرة</b><small>عنصر هندسي</small></span></button>
           <button class="tool-item" (click)="addShape('line')"><span class="tool-icon">╱</span><span><b>خط وسهم</b><small>رسم خط أو سهم</small></span></button>
           <button class="tool-item" [class.active]="drawing" (click)="toggleDrawing()"><span class="tool-icon">〰</span><span><b>رسم حر</b><small>ارسم على لوحة التصميم</small></span></button>
+          @if (drawing) {<label class="drawing-color"><span>لون الرسم</span><input type="color" aria-label="لون الرسم الحر" [value]="drawingColor" (input)="setDrawingColor($event)"></label>}
           <button class="tool-item" (click)="imageInput.click()"><span class="tool-icon">▧</span><span><b>تحميل صورة</b><small>من جهازك فقط</small></span></button>
           <input #imageInput type="file" accept="image/*" hidden (change)="addImage($event)">
           <div class="panel-heading assets-heading"><span>عناصر La Luna</span><span class="sample-tag">عينة</span></div>
@@ -69,7 +71,7 @@ type SavedProject = { json: string; width: number; height: number };
               <label class="field-label">النص</label><textarea rows="2" [value]="selectedText" (input)="updateText($event)" placeholder="اكتب النص هنا"></textarea>
               <label class="field-label">لون العنصر</label><div class="color-row"><input type="color" [value]="selectedColor" (input)="updateColor($event)"><span>{{ selectedColor }}</span><button (click)="updateColorValue('#d9b574')">ذهبي</button></div>
               @if (isTextSelected) {<label class="field-label">حجم الخط <b>{{ selectedFontSize }} px</b></label><input class="range" type="range" min="16" max="160" [value]="selectedFontSize" (input)="updateFontSize($event)"><label class="field-label">نوع الخط</label><select class="wide-select" [value]="selectedFontFamily" (change)="updateFont($event)"><option value="Cairo">Cairo</option><option value="Tajawal">Tajawal</option><option value="Tahoma">Tahoma</option><option value="Arial">Arial</option></select><div class="align-row"><button aria-label="محاذاة يمين" (click)="alignText('right')">≡</button><button aria-label="توسيط" (click)="alignText('center')">☰</button><button aria-label="محاذاة يسار" (click)="alignText('left')">≡</button><button [class.active]="isBold" (click)="toggleBold()"><b>B</b></button></div><label class="field-label">تباعد الأسطر</label><input class="range" type="range" min="0.8" max="2" step="0.1" [value]="selectedLineHeight" (input)="updateLineHeight($event)"><label class="field-label">حد النص</label><div class="color-row"><input type="color" [value]="selectedStroke" (input)="updateTextStroke($event)"><span>لون الحد</span><input aria-label="سماكة الحد" type="range" min="0" max="12" step="1" [value]="selectedStrokeWidth" (input)="updateTextStrokeWidth($event)"></div><label class="check-row"><input type="checkbox" [checked]="hasTextShadow" (change)="toggleTextShadow($event)"> ظل للنص</label><label class="check-row"><input type="checkbox" [checked]="hasTextBackground" (change)="toggleTextBackground($event)"> خلفية شفافة للنص</label>}
-              @if (isImageSelected) {<div class="panel-heading assets-heading"><span>تحرير الصورة</span></div><button class="secondary-button" (click)="fitSelectedImage()">ملاءمة الصورة للكانفاس</button><label class="field-label">تعتيم الصورة <b>{{ (imageBrightness * 100).toFixed(0) }}%</b></label><input class="range" type="range" min="0.25" max="1.5" step="0.05" [value]="imageBrightness" (input)="setImageBrightness($event)"><label class="field-label">تغبيش الصورة <b>{{ imageBlur }}</b></label><input class="range" type="range" min="0" max="0.2" step="0.01" [value]="imageBlur" (input)="setImageBlur($event)"><button class="secondary-button" (click)="addTextBackdrop()">إضافة طبقة شفافة خلف النص</button>}
+               @if (isImageSelected) {<div class="panel-heading assets-heading"><span>تحرير الصورة</span></div><button class="secondary-button" (click)="fitSelectedImage()">ملاءمة الصورة للكانفاس</button><button class="secondary-button" [disabled]="backgroundRemovalBusy" (click)="removeSelectedImageBackground()">{{ backgroundRemovalBusy ? 'جارٍ إزالة الخلفية…' : 'إزالة خلفية الصورة' }}</button><small class="ai-note">تتم المعالجة على جهازك. أول استخدام يحتاج تنزيل النموذج المجاني.</small><label class="field-label">تعتيم الصورة <b>{{ (imageBrightness * 100).toFixed(0) }}%</b></label><input class="range" type="range" min="0.25" max="1.5" step="0.05" [value]="imageBrightness" (input)="setImageBrightness($event)"><label class="field-label">تغبيش الصورة <b>{{ imageBlur }}</b></label><input class="range" type="range" min="0" max="0.2" step="0.01" [value]="imageBlur" (input)="setImageBlur($event)"><button class="secondary-button" (click)="addTextBackdrop()">إضافة طبقة شفافة خلف النص</button>}
               <label class="field-label">الشفافية <b>{{ (selectedOpacity * 100).toFixed(0) }}%</b></label><input class="range" type="range" min="0.1" max="1" step="0.05" [value]="selectedOpacity" (input)="updateOpacity($event)">
               <div class="field-label">الموضع <span class="subtle">بكسل</span></div><div class="position-row"><label>X<input type="number" [value]="selected.left || 0" (change)="updatePosition('left',$event)"></label><label>Y<input type="number" [value]="selected.top || 0" (change)="updatePosition('top',$event)"></label></div>
               <button class="delete-button" (click)="deleteSelected()">⌫ <span>حذف العنصر</span></button>
@@ -115,6 +117,8 @@ export class App implements AfterViewInit, OnDestroy {
   selectedStrokeWidth = 0;
   imageBrightness = 1;
   imageBlur = 0;
+  drawingColor = '#a98148';
+  backgroundRemovalBusy = false;
   selectedOpacity = 1;
   isTextSelected = false;
   get hasTextShadow() { return this.selected instanceof IText && !!this.selected.shadow; }
@@ -132,6 +136,7 @@ export class App implements AfterViewInit, OnDestroy {
   private restoring = false;
   private snapGuides: Line[] = [];
   private readonly layerNames = new WeakMap<FabricObject, string>();
+  private backgroundRemover?: BackgroundRemovalPipeline;
   private resizeObserver?: ResizeObserver;
   private readonly onKeyDown = (event: KeyboardEvent) => {
     if (event.ctrlKey && event.key.toLowerCase() === 'z') { event.preventDefault(); event.shiftKey ? this.redo() : this.undo(); }
@@ -167,7 +172,8 @@ export class App implements AfterViewInit, OnDestroy {
   selectTool(_tool: string) { this.canvas.isDrawingMode = false; this.drawing = false; this.canvas.selection = true; }
   addText(text: string, style: 'heading' | 'body' = 'body') { const obj = new IText(text, { left: this.width / 2 - 180, top: this.height / 2 - 30, width: 360, fontFamily: 'Tahoma', fontSize: style === 'heading' ? 64 : 32, fontWeight: style === 'heading' ? 'bold' : 'normal', fill: '#292722', textAlign: 'center', direction: 'rtl', originX: 'left', originY: 'top' }); this.canvas.add(obj); this.canvas.setActiveObject(obj); this.canvas.requestRenderAll(); this.changed(); }
   addShape(shape: string) { let object: FabricObject; if (shape === 'circle') object = new Circle({ radius: 90, fill: '#d9b574', left: this.width / 2 - 90, top: this.height / 2 - 90 }); else if (shape === 'line') { const line = new Line([0, 0, 220, 0], { stroke: '#292722', strokeWidth: 6, left: this.width / 2 - 110, top: this.height / 2 }); this.canvas.add(line); const arrow = new Triangle({ width: 22, height: 24, fill: '#292722', angle: 90, left: this.width / 2 + 95, top: this.height / 2 - 11 }); this.canvas.add(arrow); this.canvas.setActiveObject(line); this.changed(); return; } else object = new Rect({ width: 250, height: 150, rx: 12, ry: 12, fill: '#d9b574', left: this.width / 2 - 125, top: this.height / 2 - 75 }); this.canvas.add(object); this.canvas.setActiveObject(object); this.canvas.requestRenderAll(); this.changed(); }
-  toggleDrawing() { this.drawing = !this.drawing; this.canvas.isDrawingMode = this.drawing; this.canvas.selection = !this.drawing; if (this.drawing) { this.canvas.freeDrawingBrush = new PencilBrush(this.canvas); this.canvas.freeDrawingBrush.width = 8; this.canvas.freeDrawingBrush.color = '#a98148'; } }
+  toggleDrawing() { this.drawing = !this.drawing; this.canvas.isDrawingMode = this.drawing; this.canvas.selection = !this.drawing; if (this.drawing) { this.canvas.freeDrawingBrush = new PencilBrush(this.canvas); this.canvas.freeDrawingBrush.width = 8; this.canvas.freeDrawingBrush.color = this.drawingColor; } }
+  setDrawingColor(event: Event) { this.drawingColor = (event.target as HTMLInputElement).value; if (this.canvas?.freeDrawingBrush) this.canvas.freeDrawingBrush.color = this.drawingColor; }
   async addImage(event: Event) { const input = event.target as HTMLInputElement; const file = input.files?.[0]; if (!file) return; if (file.size > 12 * 1024 * 1024) { this.toast('الصورة كبيرة جداً. صغّرها إلى أقل من 12 ميغابايت قبل الإضافة.'); input.value = ''; return; } try { const src = await new Promise<string>((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(reader.result as string); reader.onerror = reject; reader.readAsDataURL(file); }); const image = await FabricImage.fromURL(src); const scale = Math.max(this.width / (image.width || 1), this.height / (image.height || 1)); image.set({ left: (this.width - (image.width || 1) * scale) / 2, top: (this.height - (image.height || 1) * scale) / 2, scaleX: scale, scaleY: scale }); this.canvas.add(image); this.canvas.sendObjectToBack(image); this.canvas.setActiveObject(image); this.imageBrightness = 1; this.imageBlur = 0; this.changed(); } catch { this.toast('تعذر تحميل الصورة المحددة.'); } input.value = ''; }
   addLogo() { const logo = new IText('☾ LA LUNA', { left: this.width / 2 - 160, top: this.height / 2 - 35, fontFamily: 'Georgia', fontSize: 48, fill: '#a98148', charSpacing: 150, fontWeight: 'bold' }); this.canvas.add(logo); this.canvas.setActiveObject(logo); this.changed(); }
   addStar() { const star = new IText('✳', { left: this.width / 2 - 60, top: this.height / 2 - 80, fontSize: 120, fill: '#d9b574', fontFamily: 'Arial' }); this.canvas.add(star); this.canvas.setActiveObject(star); this.changed(); }
@@ -266,6 +272,39 @@ export class App implements AfterViewInit, OnDestroy {
   setImageBrightness(event: Event) { this.imageBrightness = Number((event.target as HTMLInputElement).value); this.applyImageFilters(); }
   setImageBlur(event: Event) { this.imageBlur = Number((event.target as HTMLInputElement).value); this.applyImageFilters(); }
   private applyImageFilters() { if (!(this.selected instanceof FabricImage)) return; const imageFilters = []; if (this.imageBrightness !== 1) imageFilters.push(new filters.Brightness({ brightness: this.imageBrightness - 1 })); if (this.imageBlur) imageFilters.push(new filters.Blur({ blur: this.imageBlur })); this.selected.filters = imageFilters; this.selected.applyFilters(); this.canvas.requestRenderAll(); this.changed(); }
+  async removeSelectedImageBackground() {
+    if (!(this.selected instanceof FabricImage) || this.backgroundRemovalBusy) return;
+    const image = this.selected;
+    const source = image.getElement();
+    this.backgroundRemovalBusy = true;
+    try {
+      const transformers = await import('@huggingface/transformers');
+      transformers.env.allowLocalModels = false;
+      this.backgroundRemover ??= await transformers.pipeline('background-removal', 'Xenova/modnet', { dtype: 'q8' });
+      const inputCanvas = document.createElement('canvas');
+      inputCanvas.width = image.width || 1;
+      inputCanvas.height = image.height || 1;
+      const inputContext = inputCanvas.getContext('2d');
+      if (!inputContext) throw new Error('Canvas context unavailable');
+      inputContext.drawImage(source as CanvasImageSource, 0, 0, inputCanvas.width, inputCanvas.height);
+      const output = await this.backgroundRemover(inputCanvas);
+      const resultCanvas = output.toCanvas() as HTMLCanvasElement;
+      const replacement = await FabricImage.fromURL(resultCanvas.toDataURL('image/png'));
+      replacement.set({ left: image.left, top: image.top, scaleX: image.scaleX, scaleY: image.scaleY, angle: image.angle, flipX: image.flipX, flipY: image.flipY, opacity: image.opacity });
+      replacement.filters = image.filters;
+      replacement.applyFilters();
+      this.canvas.remove(image);
+      this.canvas.add(replacement);
+      this.canvas.setActiveObject(replacement);
+      this.syncSelection();
+      this.canvas.requestRenderAll();
+      this.changed();
+      this.toast('أزيلت الخلفية. يمكنك التراجع لاستعادة الصورة الأصلية.');
+    } catch (error) {
+      console.error('Background removal failed', error);
+      this.toast('تعذرت إزالة الخلفية. تحقق من اتصال الإنترنت وحاول بصورة أصغر.');
+    } finally { this.backgroundRemovalBusy = false; }
+  }
   addTextBackdrop() { const rect = new Rect({ left: this.width * 0.12, top: this.height * 0.36, width: this.width * 0.76, height: this.height * 0.25, fill: 'rgba(0,0,0,0.52)', rx: 18, ry: 18 }); this.canvas.add(rect); this.canvas.sendObjectToBack(rect); this.canvas.setActiveObject(rect); this.layerNames.set(rect, 'خلفية شفافة للنص'); this.changed(); }
   setBackground(color: string) { this.canvas.backgroundColor = color; this.canvas.requestRenderAll(); this.changed(); }
   setBackgroundInput(event: Event) { this.setBackground((event.target as HTMLInputElement).value); }

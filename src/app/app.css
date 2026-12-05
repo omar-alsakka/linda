@@ -7,6 +7,7 @@
 .check-row {display:flex;align-items:center;gap:8px;color:#b8b8b0;font-size:10px;margin-top:9px}
 .check-row input {accent-color:#d9b574}
 .secondary-button {width:100%;margin:7px 0}
+.secondary-button:disabled {opacity:.55;cursor:wait}
 .app-shell { --bg:#171816; --panel:#20211f; --line:#343530; --muted:#888980; --gold:#d9b574; min-height:100vh; color:#ece9e1; background:var(--bg); font-size:13px; }
 .topbar { height:68px; display:flex; align-items:center; justify-content:space-between; padding:0 24px; border-bottom:1px solid #30312c; background:#1b1c19; gap:20px; }
 .brand { display:flex; align-items:center; gap:10px; min-width:190px; }.brand-mark { width:34px;height:34px;display:grid;place-items:center;border:1px solid #9a7a48;border-radius:50%;color:#e2c48f;font:italic 22px Georgia; }.brand strong,.brand small { display:block }.brand strong { font:600 16px Georgia,serif;letter-spacing:1.5px;color:#f2eee5 }.brand small { margin-top:3px;color:#8f9088;font-size:10px;letter-spacing:.5px }
