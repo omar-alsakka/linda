@@ -220,7 +220,7 @@ export class App implements AfterViewInit, OnDestroy {
     const controller = new AbortController();
     this.aiAbortController = controller;
     this.aiBusy = true;
-    const timeout = setTimeout(() => controller.abort(new DOMException('انتهت مهلة إنشاء الاقتراح.', 'TimeoutError')), 45_000);
+    const timeout = setTimeout(() => controller.abort(new DOMException('انتهت مهلة إنشاء الاقتراح.', 'TimeoutError')), 10_000);
     try {
       const response = await fetch('/api/gemini', {
         method: 'POST',
