@@ -15,6 +15,8 @@ describe('App', () => {
       const text = Object.create(IText.prototype) as IText & { laLunaRole: string };
       text.laLunaRole = role;
       text.fontFamily = 'Tahoma';
+      text.fontSize = role === 'heading' ? 40 : 20;
+      text.fontWeight = 'normal';
       text.charSpacing = 0;
       text.shadow = null;
       (text as IText).set = ((values: Record<string, unknown>) => { Object.assign(text, values); return text; }) as IText['set'];
@@ -30,9 +32,16 @@ describe('App', () => {
     expect(heading.fontFamily).toBe('Cairo');
     expect(heading.charSpacing).toBe(0);
     expect(heading.shadow).toBeTruthy();
+    expect(heading.fontSize).toBeCloseTo(44.8);
     expect(body.fontFamily).toBe('Cairo');
     expect(body.charSpacing).toBe(0);
     expect(body.shadow).toBeNull();
+
+    app.applyStyle('minimal');
+
+    expect(heading.fontSize).toBe(40);
+    expect(heading.fontWeight).toBe('normal');
+    expect(heading.shadow).toBeNull();
   });
 
   it('recolors accent shapes without filling a decorative frame', () => {
@@ -53,5 +62,21 @@ describe('App', () => {
     expect(frame.fill).toBe('rgba(0,0,0,0)');
     expect(frame.stroke).toBe('#aa337788');
     expect(accent.fill).toBe('#aa3377');
+  });
+
+  it('starts at 100% when the canvas fits and scales down only for smaller work areas', () => {
+    const app = new App();
+    const area = document.createElement('div');
+    Object.defineProperties(area, { clientWidth: { value: 1200, configurable: true }, clientHeight: { value: 1200, configurable: true } });
+    app.canvasArea = { nativeElement: area } as never;
+    app.canvas = { setDimensions: () => undefined } as never;
+    vi.spyOn(window, 'getComputedStyle').mockReturnValue({ paddingLeft: '0px', paddingRight: '0px', paddingTop: '0px', paddingBottom: '0px' } as CSSStyleDeclaration);
+
+    app.fitCanvas();
+    expect(app.zoomLevel).toBe(1);
+
+    Object.defineProperties(area, { clientWidth: { value: 600, configurable: true }, clientHeight: { value: 800, configurable: true } });
+    app.fitCanvas();
+    expect(app.zoomLevel).toBeCloseTo(600 / 1080);
   });
 });

@@ -4,9 +4,9 @@ import { openDB, IDBPDatabase } from 'idb';
 
 type SavedProject = { json: string; width: number; height: number };
 type HistorySnapshot = { json: string; width: number; height: number };
-type LaLunaObject = FabricObject & { laLunaRole?: string; laLunaName?: string };
+type LaLunaObject = FabricObject & { laLunaRole?: string; laLunaName?: string; laLunaBaseFontSize?: number; laLunaBaseFontWeight?: string | number };
 
-FabricObject.customProperties = [...new Set([...FabricObject.customProperties, 'laLunaRole', 'laLunaName'])];
+FabricObject.customProperties = [...new Set([...FabricObject.customProperties, 'laLunaRole', 'laLunaName', 'laLunaBaseFontSize', 'laLunaBaseFontWeight'])];
 
 @Component({
   selector: 'app-root',
@@ -105,7 +105,7 @@ export class App implements AfterViewInit, OnDestroy {
   canvas!: Canvas;
   width = 1080;
   height = 1080;
-  zoomLevel = 0.43;
+  zoomLevel = 1;
   displayWidth = 464;
   displayHeight = 464;
   saveState = 'حُفظ محلياً';
@@ -179,7 +179,7 @@ export class App implements AfterViewInit, OnDestroy {
 
   ngOnDestroy() { window.removeEventListener('keydown', this.onKeyDown); this.resizeObserver?.disconnect(); this.aiAbortController?.abort(); this.backgroundWorker?.terminate(); clearTimeout(this.saveTimer); clearTimeout(this.noticeTimer); this.canvas?.dispose(); this.db?.close(); }
 
-  fitCanvas() { if (!this.canvasArea) return; const area = this.canvasArea.nativeElement; const style = getComputedStyle(area); const availableWidth = area.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight); const availableHeight = area.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom); this.zoomLevel = Math.max(0.01, Math.min(availableWidth / this.width, availableHeight / this.height)); this.setDisplaySize(); }
+  fitCanvas() { if (!this.canvasArea) return; const area = this.canvasArea.nativeElement; const style = getComputedStyle(area); const padding = (value: string) => parseFloat(value) || 0; const availableWidth = area.clientWidth - padding(style.paddingLeft) - padding(style.paddingRight); const availableHeight = area.clientHeight - padding(style.paddingTop) - padding(style.paddingBottom); this.zoomLevel = Math.max(0.01, Math.min(1, availableWidth / this.width, availableHeight / this.height)); this.setDisplaySize(); }
   zoom(delta: number) { this.zoomLevel = Math.max(0.15, Math.min(1.2, this.zoomLevel + delta)); this.setDisplaySize(); }
   wheelZoom(event: WheelEvent) { if (event.ctrlKey) { event.preventDefault(); this.zoom(event.deltaY < 0 ? 0.05 : -0.05); } }
   private setDisplaySize() { this.displayWidth = Math.round(this.width * this.zoomLevel); this.displayHeight = Math.round(this.height * this.zoomLevel); if (this.canvas) this.canvas.setDimensions({ width: this.displayWidth, height: this.displayHeight }, { cssOnly: true }); }
@@ -269,14 +269,17 @@ export class App implements AfterViewInit, OnDestroy {
   applyStyle(style: string) {
     const textObjects = this.canvas.getObjects().filter((object): object is IText => object instanceof IText);
     for (const object of textObjects) {
-      const role = (object as LaLunaObject).laLunaRole || '';
+      const styledObject = object as LaLunaObject;
+      const role = styledObject.laLunaRole || '';
       const isHeading = role === 'heading' || role === 'kicker' || role === 'title';
+      styledObject.laLunaBaseFontSize ??= object.fontSize;
+      styledObject.laLunaBaseFontWeight ??= object.fontWeight;
       if (style === 'luxury') {
-        object.set({ fontFamily: 'Cairo', fontWeight: isHeading ? 'bold' : 'normal', charSpacing: 0, shadow: isHeading ? new Shadow({ color: 'rgba(0,0,0,0.2)', blur: 4, offsetX: 0, offsetY: 2 }) : null });
+        object.set({ fontFamily: 'Cairo', fontWeight: isHeading ? 'bold' : 'normal', fontSize: (styledObject.laLunaBaseFontSize || object.fontSize) * (isHeading ? 1.12 : 1), charSpacing: 0, shadow: isHeading ? new Shadow({ color: 'rgba(166,111,54,0.32)', blur: 9, offsetX: 0, offsetY: 3 }) : null });
       } else if (style === 'playful') {
-        object.set({ fontFamily: 'Tajawal', fontWeight: 'bold', charSpacing: 0, shadow: null });
+        object.set({ fontFamily: 'Tajawal', fontWeight: 'bold', fontSize: styledObject.laLunaBaseFontSize, charSpacing: 0, shadow: null });
       } else {
-        object.set({ fontFamily: 'Cairo', fontWeight: isHeading ? 'bold' : 'normal', charSpacing: 0, shadow: null });
+        object.set({ fontFamily: 'Cairo', fontWeight: styledObject.laLunaBaseFontWeight, fontSize: styledObject.laLunaBaseFontSize, charSpacing: 0, shadow: null });
       }
     }
     this.canvas.requestRenderAll();
