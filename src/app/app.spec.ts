@@ -16,9 +16,12 @@ describe('App', () => {
       text.laLunaRole = role;
       text.fontFamily = 'Tahoma';
       text.fontSize = role === 'heading' ? 40 : 20;
+      text.width = 360;
+      text.textLines = ['sample'];
       text.fontWeight = 'normal';
       text.charSpacing = 0;
       text.shadow = null;
+      text.getLineWidth = (() => role === 'heading' ? 300 : 180) as IText['getLineWidth'];
       (text as IText).set = ((values: Record<string, unknown>) => { Object.assign(text, values); return text; }) as IText['set'];
       return text;
     };
@@ -62,6 +65,20 @@ describe('App', () => {
     expect(frame.fill).toBe('rgba(0,0,0,0)');
     expect(frame.stroke).toBe('#aa337788');
     expect(accent.fill).toBe('#aa3377');
+  });
+
+  it('does not enlarge a long luxury heading beyond its available width', () => {
+    const app = new App();
+    const heading = Object.create(IText.prototype) as IText & { laLunaRole: string; laLunaBaseFontSize: number };
+    Object.assign(heading, { laLunaRole: 'heading', fontFamily: 'Cairo', fontSize: 64, width: 360, textLines: ['a long headline'], charSpacing: 0, shadow: null, laLunaBaseFontSize: 64 });
+    heading.getLineWidth = (() => 500) as IText['getLineWidth'];
+    (heading as IText).set = ((values: Record<string, unknown>) => { Object.assign(heading, values); return heading; }) as IText['set'];
+    app.canvas = { getObjects: () => [heading], requestRenderAll: () => undefined } as never;
+    (app as unknown as { changed: () => void }).changed = () => undefined;
+
+    app.applyStyle('luxury');
+
+    expect(heading.fontSize).toBeCloseTo(64 * (360 * 0.94 / 500));
   });
 
   it('starts at 100% when the canvas fits and scales down only for smaller work areas', () => {

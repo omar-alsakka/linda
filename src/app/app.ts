@@ -173,7 +173,7 @@ export class App implements AfterViewInit, OnDestroy {
     this.resizeObserver = new ResizeObserver(() => this.fitCanvas());
     this.resizeObserver.observe(this.canvasArea.nativeElement);
     this.fitCanvas();
-    try { this.db = await openDB('la-luna-editor', 1, { upgrade(db) { db.createObjectStore('project'); } }); const saved = await this.db.get('project', 'current') as SavedProject | undefined; if (saved) { this.restoring = true; this.width = saved.width; this.height = saved.height; this.canvas.setDimensions({ width: this.width, height: this.height }); await this.canvas.loadFromJSON(saved.json); this.canvas.renderAll(); this.restoring = false; this.changed(); this.saveState = 'تمت الاستعادة'; } else this.changed(); }
+    try { this.db = await openDB('la-luna-editor', 1, { upgrade(db) { db.createObjectStore('project'); } }); const saved = await this.db.get('project', 'current') as SavedProject | undefined; if (saved) { this.restoring = true; this.width = saved.width; this.height = saved.height; this.canvas.setDimensions({ width: this.width, height: this.height }); await this.canvas.loadFromJSON(saved.json); this.canvas.renderAll(); this.restoring = false; this.fitCanvas(); this.changed(); this.saveState = 'تمت الاستعادة'; } else this.changed(); }
     catch { this.restoring = false; this.toast('تعذر فتح التخزين المحلي. سيبقى تصميمك متاحاً في هذه الجلسة.'); }
   }
 
@@ -182,7 +182,7 @@ export class App implements AfterViewInit, OnDestroy {
   fitCanvas() { if (!this.canvasArea) return; const area = this.canvasArea.nativeElement; const style = getComputedStyle(area); const padding = (value: string) => parseFloat(value) || 0; const availableWidth = area.clientWidth - padding(style.paddingLeft) - padding(style.paddingRight); const availableHeight = area.clientHeight - padding(style.paddingTop) - padding(style.paddingBottom); this.zoomLevel = Math.max(0.01, Math.min(1, availableWidth / this.width, availableHeight / this.height)); this.setDisplaySize(); }
   zoom(delta: number) { this.zoomLevel = Math.max(0.15, Math.min(1.2, this.zoomLevel + delta)); this.setDisplaySize(); }
   wheelZoom(event: WheelEvent) { if (event.ctrlKey) { event.preventDefault(); this.zoom(event.deltaY < 0 ? 0.05 : -0.05); } }
-  private setDisplaySize() { this.displayWidth = Math.round(this.width * this.zoomLevel); this.displayHeight = Math.round(this.height * this.zoomLevel); if (this.canvas) this.canvas.setDimensions({ width: this.displayWidth, height: this.displayHeight }, { cssOnly: true }); }
+  private setDisplaySize() { this.displayWidth = Math.round(this.width * this.zoomLevel); this.displayHeight = Math.round(this.height * this.zoomLevel); if (this.canvas) this.canvas.setDimensions({ width: `${this.displayWidth}px`, height: `${this.displayHeight}px` }, { cssOnly: true }); }
   changeSize(event: Event) { const size = (event.target as HTMLSelectElement).value; this.width = 1080; this.height = size === 'story' ? 1920 : size === 'portrait' ? 1350 : 1080; this.canvas.setDimensions({ width: this.width, height: this.height }); this.fitCanvas(); this.changed(); }
   selectTool(_tool: string) { this.canvas.isDrawingMode = false; this.drawing = false; this.canvas.selection = true; }
   addText(text: string, style: 'heading' | 'body' = 'body') { const obj = new IText(text, { left: this.width / 2 - 180, top: this.height / 2 - 30, width: 360, fontFamily: 'Cairo', fontSize: style === 'heading' ? 64 : 32, fontWeight: style === 'heading' ? 'bold' : 'normal', fill: '#292722', textAlign: 'center', direction: 'rtl', originX: 'left', originY: 'top' }); this.canvas.add(obj); this.setLayer(obj, style === 'heading' ? 'عنوان' : 'نص', style === 'heading' ? 'heading' : 'text'); this.canvas.setActiveObject(obj); this.canvas.requestRenderAll(); this.changed(); }
@@ -275,7 +275,10 @@ export class App implements AfterViewInit, OnDestroy {
       styledObject.laLunaBaseFontSize ??= object.fontSize;
       styledObject.laLunaBaseFontWeight ??= object.fontWeight;
       if (style === 'luxury') {
-        object.set({ fontFamily: 'Cairo', fontWeight: isHeading ? 'bold' : 'normal', fontSize: (styledObject.laLunaBaseFontSize || object.fontSize) * (isHeading ? 1.12 : 1), charSpacing: 0, shadow: isHeading ? new Shadow({ color: 'rgba(166,111,54,0.32)', blur: 9, offsetX: 0, offsetY: 3 }) : null });
+        const baseSize = styledObject.laLunaBaseFontSize || object.fontSize;
+        const widestLine = Math.max(0, ...object.textLines.map((_, index) => object.getLineWidth(index)));
+        const headingScale = isHeading && widestLine > 0 ? Math.min(1.12, (object.width * 0.94) / widestLine) : 1;
+        object.set({ fontFamily: 'Cairo', fontWeight: isHeading ? 'bold' : 'normal', fontSize: baseSize * headingScale, charSpacing: 0, shadow: isHeading ? new Shadow({ color: 'rgba(166,111,54,0.32)', blur: 9, offsetX: 0, offsetY: 3 }) : null });
       } else if (style === 'playful') {
         object.set({ fontFamily: 'Tajawal', fontWeight: 'bold', fontSize: styledObject.laLunaBaseFontSize, charSpacing: 0, shadow: null });
       } else {
