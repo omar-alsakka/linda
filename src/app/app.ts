@@ -272,7 +272,7 @@ export class App implements AfterViewInit, OnDestroy {
       const role = (object as LaLunaObject).laLunaRole || '';
       const isHeading = role === 'heading' || role === 'kicker' || role === 'title';
       if (style === 'luxury') {
-        object.set({ fontFamily: 'Cairo', fontWeight: isHeading ? 'bold' : 'normal', charSpacing: isHeading ? 8 : 0, shadow: isHeading ? new Shadow({ color: 'rgba(0,0,0,0.2)', blur: 4, offsetX: 0, offsetY: 2 }) : null });
+        object.set({ fontFamily: 'Cairo', fontWeight: isHeading ? 'bold' : 'normal', charSpacing: 0, shadow: isHeading ? new Shadow({ color: 'rgba(0,0,0,0.2)', blur: 4, offsetX: 0, offsetY: 2 }) : null });
       } else if (style === 'playful') {
         object.set({ fontFamily: 'Tajawal', fontWeight: 'bold', charSpacing: 0, shadow: null });
       } else {

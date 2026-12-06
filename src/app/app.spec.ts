@@ -9,7 +9,7 @@ describe('App', () => {
     expect(app.height).toBe(1080);
   });
 
-  it('keeps luxury typography Arabic-compatible and gives headings a restrained accent', () => {
+  it('keeps Arabic letters connected in luxury typography and gives headings a restrained accent', () => {
     const app = new App();
     const makeText = (role: string) => {
       const text = Object.create(IText.prototype) as IText & { laLunaRole: string };
@@ -28,7 +28,7 @@ describe('App', () => {
     app.applyStyle('luxury');
 
     expect(heading.fontFamily).toBe('Cairo');
-    expect(heading.charSpacing).toBe(8);
+    expect(heading.charSpacing).toBe(0);
     expect(heading.shadow).toBeTruthy();
     expect(body.fontFamily).toBe('Cairo');
     expect(body.charSpacing).toBe(0);
