@@ -56,7 +56,7 @@ FabricObject.customProperties = [...new Set([...FabricObject.customProperties, '
             <div class="brand-fields"><label class="field-label">هوية العميل</label><input aria-label="اسم النشاط" placeholder="اسم النشاط التجاري" [value]="brandName" (input)="updateBrandName($event)"><input aria-label="لون العلامة التجارية" type="color" [value]="brandColor" (input)="updateBrandColor($event)"><button (click)="addBrandName()">إضافة الاسم للتصميم</button></div>
            </details>
            <details class="tool-section"><summary><span>ملصقات تجريبية</span><span class="sample-tag">عينات</span></summary>
-              <div class="sticker-grid"><button (click)="addSticker('coffee')">كوب قهوة<small>La Luna</small></button><button (click)="addSticker('crepe')">كريب<small>La Luna</small></button><button (click)="addSticker('citrus')">حمضيات<small>La Luna</small></button><button (click)="addSticker('moon')">هلال لونا<small>La Luna</small></button><button (click)="addSticker('location')">موقع المحل<small>La Luna</small></button></div>
+              <div class="sticker-grid"><button (click)="addSticker('citrus')">حمضيات<small>La Luna</small></button><button (click)="addSticker('moon')">هلال لونا<small>La Luna</small></button><button (click)="addSticker('location')">موقع المحل<small>La Luna</small></button></div>
            </details>
           <div class="panel-footer"><span class="footer-orbit">◌</span><span>ملفاتك تبقى على جهازك</span></div>
         </aside>
@@ -209,7 +209,7 @@ export class App implements AfterViewInit, OnDestroy {
   async addSticker(kind: string) {
     const artwork: Record<string, string> = {
       worker: '<circle cx="50" cy="26" r="13"/><path d="M30 25h40l-5-14H35zM50 39v35m-18 27 18-27 18 27M50 52 30 80m20-28 20 28"/>',
-      moon: '<path d="M66 13a39 39 0 1 0 24 68A39 39 0 0 1 66 13z"/><path d="M20 24 20 16m0 16v-8m-8 0h8m8 0h-8M78 20v-7m0 14v-7m-7 0h7m7 0h-7"/>',
+      moon: '<path d="M66 13a39 39 0 1 0 24 68A39 39 0 0 1 66 13z"/>',
       citrus: '<circle cx="50" cy="50" r="37"/><circle cx="50" cy="50" r="7"/><path d="m50 13v30m26-19L55 45m32 5H57m19 26L55 55m-5 32V57M24 76l21-21m-32-5h30M24 24l21 21"/>',
       location: '<path d="M50 91S20 59 20 40a30 30 0 1 1 60 0C80 59 50 91 50 91z"/><circle cx="50" cy="40" r="10"/>',
       coffee: '<path d="M26 35h46l-5 51H32zM72 45h11a12 12 0 0 1 0 24H69M34 26h31M42 17q-8 7 0 13m15-13q-8 7 0 13"/>',
