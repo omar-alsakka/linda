@@ -36,25 +36,32 @@ type HistorySnapshot = { json: string; width: number; height: number };
           @if (drawing) {<label class="drawing-color"><span>لون الرسم</span><input type="color" aria-label="لون الرسم الحر" [value]="drawingColor" (input)="setDrawingColor($event)"></label>}
           <button class="tool-item" (click)="imageInput.click()"><span class="tool-icon">▧</span><span><b>تحميل صورة</b><small>من جهازك فقط</small></span></button>
           <input #imageInput type="file" accept="image/*" hidden (change)="addImage($event)">
-          <div class="panel-heading assets-heading"><span>عناصر La Luna</span><span class="sample-tag">عينة</span></div>
-          <div class="asset-card" (click)="addLogo()" tabindex="0" role="button"><div class="asset-preview"><span class="moon">☾</span> LA LUNA</div><div><b>شعار نصي</b><small>عنصر تجريبي قابل للاستبدال</small></div><span class="add-mark">+</span></div>
-           <div class="asset-card" (click)="addStar()" tabindex="0" role="button"><div class="star-preview">✳</div><div><b>زخرفة لونا</b><small>SVG تجريبية شفافة</small></div><span class="add-mark">+</span></div>
-           <div class="panel-heading assets-heading"><span>قوالب قابلة للتعديل</span><span class="sample-tag">٣ عينات</span></div>
-            <select class="wide-select template-select" aria-label="اختر قالباً" (change)="applyTemplate($event)"><option value="">اختر قالباً...</option><option value="hiring">إعلان توظيف</option><option value="project">تحديث مشروع</option><option value="opening">قريباً الافتتاح</option><option value="coffee">عرض مقهى</option><option value="sale">عرض وتخفيض</option><option value="event">دعوة فعالية</option><option value="menu">طبق اليوم</option><option value="launch">إطلاق منتج</option></select>
-            <div class="panel-heading assets-heading"><span>أنماط وألوان</span><span class="sample-tag">تجربة سريعة</span></div>
+           <details class="tool-section"><summary><span>عناصر La Luna</span><span class="sample-tag">عينات</span></summary>
+             <div class="asset-card" (click)="addLogo()" tabindex="0" role="button"><div class="asset-preview"><span class="moon">☾</span> LA LUNA</div><div><b>شعار نصي</b><small>عنصر تجريبي قابل للاستبدال</small></div><span class="add-mark">+</span></div>
+             <div class="asset-card" (click)="addStar()" tabindex="0" role="button"><div class="star-preview">✳</div><div><b>زخرفة لونا</b><small>SVG تجريبية شفافة</small></div><span class="add-mark">+</span></div>
+           </details>
+           <details class="tool-section"><summary><span>قوالب قابلة للتعديل</span><span class="sample-tag">٨ قوالب</span></summary>
+             <select class="wide-select template-select" aria-label="اختر قالباً" (change)="applyTemplate($event)"><option value="">اختر قالباً...</option><option value="hiring">إعلان توظيف</option><option value="project">تحديث مشروع</option><option value="opening">قريباً الافتتاح</option><option value="coffee">عرض مقهى</option><option value="sale">عرض وتخفيض</option><option value="event">دعوة فعالية</option><option value="menu">طبق اليوم</option><option value="launch">إطلاق منتج</option></select>
+           </details>
+           <details class="tool-section"><summary><span>أنماط وألوان</span><span class="sample-tag">تجربة سريعة</span></summary>
             <div class="palette-row"><button class="palette palette-sand" aria-label="ألوان رملية" (click)="applyPalette('sand')"></button><button class="palette palette-rose" aria-label="ألوان وردية" (click)="applyPalette('rose')"></button><button class="palette palette-olive" aria-label="ألوان زيتونية" (click)="applyPalette('olive')"></button><button class="palette palette-night" aria-label="ألوان ليلية" (click)="applyPalette('night')"></button></div>
             <div class="style-row"><button (click)="applyStyle('minimal')">بسيط</button><button (click)="applyStyle('luxury')">فاخر</button><button (click)="applyStyle('playful')">مرح</button></div>
             <div class="brand-fields"><label class="field-label">هوية العميل</label><input aria-label="اسم النشاط" placeholder="اسم النشاط التجاري" [value]="brandName" (input)="updateBrandName($event)"><input aria-label="لون العلامة التجارية" type="color" [value]="brandColor" (input)="updateBrandColor($event)"><button (click)="addBrandName()">إضافة الاسم للتصميم</button></div>
-            <div class="panel-heading assets-heading"><span>استوديو التصميم بالذكاء الاصطناعي</span><span class="sample-tag">AI</span></div>
-            <div class="ai-assistant">
-              <p>اكتب وصف التصميم وسيقترح لك عنواناً ونصاً وألواناً ويجهزها على اللوحة.</p>
-              <textarea rows="3" aria-label="وصف التصميم المطلوب" placeholder="مثال: إعلان افتتاح مقهى بألوان دافئة وأسلوب أنيق" [value]="aiPrompt" (input)="aiPrompt = $any($event.target).value"></textarea>
-               <small class="ai-note">يستخدم الموقع Gemini بشكل مشترك. المفتاح محفوظ على الخادم ولا يظهر في هذا المتصفح.</small>
-                <button class="secondary-button ai-button" [disabled]="aiBusy" (click)="generateDesignWithAI()">{{ aiBusy ? 'جارٍ تجهيز اقتراحك…' : '✦ أنشئ اقتراحاً بالذكاء الاصطناعي' }}</button>
+           </details>
+           <details class="tool-section ai-tool-section" open><summary><span>استوديو التصميم بالذكاء الاصطناعي</span><span class="sample-tag">AI</span></summary>
+             <div class="ai-assistant">
+              <div class="ai-mode-switch" role="group" aria-label="طريقة استخدام الذكاء الاصطناعي"><button [class.active]="aiMode === 'discuss'" (click)="aiMode = 'discuss'">ناقش الفكرة</button><button [class.active]="aiMode === 'design'" (click)="aiMode = 'design'">أنشئ التصميم</button></div>
+              <p>{{ aiMode === 'discuss' ? 'احكِ فكرتك وتناقش مع المساعد حول الأسلوب والألوان قبل البدء. لن تتغير اللوحة.' : 'صف فكرتك بالتفصيل، وسيبني المساعد تخطيطاً متوازناً قابلاً للتعديل على اللوحة.' }}</p>
+              <textarea rows="3" aria-label="وصف الفكرة أو التصميم" [placeholder]="aiMode === 'discuss' ? 'مثال: أريد إعلاناً لمقهى جديد، ما الأسلوب والألوان المناسبة؟' : 'مثال: إعلان افتتاح مقهى بألوان دافئة، عنوان واضح وزر احجز الآن'" [value]="aiPrompt" (input)="aiPrompt = $any($event.target).value"></textarea>
+              @if (aiReply) { <div class="ai-reply" aria-live="polite"><b>{{ aiMode === 'discuss' ? 'رد المساعد' : 'ملخص التصميم' }}</b><p>{{ aiReply }}</p></div> }
+              <small class="ai-note">يستخدم الموقع Gemini بشكل مشترك. المفتاح محفوظ على الخادم ولا يظهر في هذا المتصفح.</small>
+                <button class="secondary-button ai-button" [disabled]="aiBusy" (click)="runAIAssistant()">{{ aiBusy ? 'جارٍ التفكير…' : aiMode === 'discuss' ? 'ناقش الفكرة' : '✦ أنشئ التصميم على اللوحة' }}</button>
                 @if (aiBusy) { <button class="secondary-button ai-button" (click)="cancelAIGeneration()">إلغاء الطلب</button> }
-            </div>
-           <div class="panel-heading assets-heading"><span>ملصقات تجريبية</span><span class="sample-tag">عينات</span></div>
-           <div class="sticker-grid"><button (click)="addSticker('worker')">عامل بناء<small>SVG</small></button><button (click)="addSticker('coffee')">كوب قهوة<small>SVG</small></button><button (click)="addSticker('pastry')">حلوى<small>SVG</small></button><button (click)="addSticker('warning')">تحذير<small>SVG</small></button><button (click)="addSticker('arrow')">سهم تنبيه<small>SVG</small></button></div>
+             </div>
+           </details>
+           <details class="tool-section"><summary><span>ملصقات تجريبية</span><span class="sample-tag">عينات</span></summary>
+             <div class="sticker-grid"><button (click)="addSticker('worker')">عامل بناء<small>SVG</small></button><button (click)="addSticker('coffee')">كوب قهوة<small>SVG</small></button><button (click)="addSticker('pastry')">حلوى<small>SVG</small></button><button (click)="addSticker('warning')">تحذير<small>SVG</small></button><button (click)="addSticker('arrow')">سهم تنبيه<small>SVG</small></button></div>
+           </details>
           <div class="panel-footer"><span class="footer-orbit">◌</span><span>ملفاتك تبقى على جهازك</span></div>
         </aside>
 
@@ -87,7 +94,6 @@ type HistorySnapshot = { json: string; width: number; height: number };
       @if (notice) {<div class="toast" role="status">{{ notice }}</div>}
     </main>
   `,
-  styleUrl: './app.css',
 })
 export class App implements AfterViewInit, OnDestroy {
   @ViewChild('canvasEl') canvasEl!: ElementRef<HTMLCanvasElement>;
@@ -104,6 +110,8 @@ export class App implements AfterViewInit, OnDestroy {
   brandName = localStorage.getItem('la-luna-brand-name') || '';
   brandColor = localStorage.getItem('la-luna-brand-color') || '#d9b574';
   aiPrompt = '';
+  aiReply = '';
+  aiMode: 'discuss' | 'design' = 'design';
   aiBusy = false;
   private aiAbortController?: AbortController;
   selected: FabricObject | null = null;
@@ -216,7 +224,7 @@ export class App implements AfterViewInit, OnDestroy {
   updateBrandName(event: Event) { this.brandName = (event.target as HTMLInputElement).value; localStorage.setItem('la-luna-brand-name', this.brandName); }
   updateBrandColor(event: Event) { this.brandColor = (event.target as HTMLInputElement).value; localStorage.setItem('la-luna-brand-color', this.brandColor); }
   addBrandName() { if (!this.brandName.trim()) { this.toast('اكتب اسم النشاط أولاً ليُحفظ ضمن الهوية.'); return; } const object = new IText(this.brandName.trim(), { left: this.width / 2, top: this.height * 0.82, originX: 'center', originY: 'center', width: this.width * 0.76, fontFamily: 'Cairo', fontSize: 36, fill: this.brandColor, textAlign: 'center', direction: 'rtl' }); this.canvas.add(object); this.canvas.setActiveObject(object); this.changed(); }
-  async generateDesignWithAI() {
+  async runAIAssistant() {
     if (!this.aiPrompt.trim()) { this.toast('اكتب وصفاً للتصميم الذي تريده أولاً.'); return; }
     const controller = new AbortController();
     this.aiAbortController = controller;
@@ -228,7 +236,8 @@ export class App implements AfterViewInit, OnDestroy {
         headers: { 'Content-Type': 'application/json' },
         signal: controller.signal,
         body: JSON.stringify({
-          prompt: this.aiPrompt.trim()
+          prompt: this.aiPrompt.trim(),
+          mode: this.aiMode
         })
       });
       if (!response.ok) {
@@ -240,35 +249,60 @@ export class App implements AfterViewInit, OnDestroy {
       const result = await response.json();
       const raw = result.candidates?.[0]?.content?.parts?.map((part: { text?: string }) => part.text || '').join('');
       if (!raw) throw new Error('لم ترجع خدمة AI اقتراحاً صالحاً.');
-      const design = JSON.parse(raw) as { title?: string; subtitle?: string; background?: string; foreground?: string; accent?: string };
+      if (this.aiMode === 'discuss') {
+        this.aiReply = raw.trim();
+        this.aiPrompt = '';
+        return;
+      }
+      const design = JSON.parse(raw) as { title?: string; subtitle?: string; kicker?: string; cta?: string; layout?: string; background?: string; foreground?: string; accent?: string };
       const safeColor = (value: string | undefined, fallback: string) => value && /^#[\da-f]{6}$/i.test(value) ? value : fallback;
       const title = typeof design.title === 'string' ? design.title.slice(0, 100) : 'عنوان تصميمك';
       const subtitle = typeof design.subtitle === 'string' ? design.subtitle.slice(0, 140) : '';
+      const kicker = typeof design.kicker === 'string' ? design.kicker.slice(0, 48) : '';
+      const cta = typeof design.cta === 'string' ? design.cta.slice(0, 48) : '';
       const background = safeColor(design.background, '#f2e7d5');
       const foreground = safeColor(design.foreground, '#292722');
       const accent = safeColor(design.accent, '#d9b574');
       if (controller.signal.aborted) return;
       const centerX = this.width / 2;
-      const backgroundLayer = new Rect({ left: 0, top: 0, width: this.width, height: this.height, fill: background, selectable: false, evented: false });
-      this.canvas.add(backgroundLayer);
-      this.canvas.sendObjectToBack(backgroundLayer);
-      this.layerNames.set(backgroundLayer, 'خلفية مقترحة بالذكاء الاصطناعي');
-      const heading = new IText(title, { left: centerX, top: this.height * 0.39, width: this.width * 0.8, originX: 'center', originY: 'center', fontFamily: 'Cairo', fontSize: Math.min(92, this.width * 0.085), fontWeight: 'bold', fill: foreground, textAlign: 'center', direction: 'rtl', lineHeight: 1.15 });
-      const rule = new Rect({ left: centerX, top: this.height * 0.24, originX: 'center', originY: 'center', width: this.width * 0.2, height: Math.max(6, this.width * 0.006), fill: accent, rx: 3, ry: 3 });
+      this.canvas.clear();
+      this.canvas.backgroundColor = background;
+      const margin = this.width * 0.09;
+      const frame = new Rect({ left: margin, top: margin, width: this.width - margin * 2, height: this.height - margin * 2, fill: 'rgba(0,0,0,0)', stroke: `${accent}88`, strokeWidth: Math.max(2, this.width * 0.002), rx: 22, ry: 22, selectable: false, evented: false });
+      const ornament = new Circle({ left: this.width * 0.74, top: this.height * 0.17, radius: this.width * 0.16, fill: `${accent}20`, selectable: false, evented: false });
+      this.canvas.add(frame, ornament);
+      this.layerNames.set(frame, 'إطار زخرفي');
+      this.layerNames.set(ornament, 'زخرفة لونية');
+      const heading = new IText(title, { left: centerX, top: this.height * 0.43, width: this.width * 0.76, originX: 'center', originY: 'center', fontFamily: 'Cairo', fontSize: Math.min(88, this.width * 0.082), fontWeight: 'bold', fill: foreground, textAlign: 'center', direction: 'rtl', lineHeight: 1.25 });
+      const rule = new Rect({ left: centerX, top: this.height * 0.28, originX: 'center', originY: 'center', width: this.width * 0.18, height: Math.max(6, this.width * 0.006), fill: accent, rx: 3, ry: 3 });
       this.canvas.add(rule, heading);
-      this.layerNames.set(rule, 'خط زخرفي مقترح بالذكاء الاصطناعي');
-      this.layerNames.set(heading, 'عنوان مقترح بالذكاء الاصطناعي');
+      this.layerNames.set(rule, 'خط زخرفي');
+      this.layerNames.set(heading, 'العنوان الرئيسي');
+      if (kicker) {
+        const label = new IText(kicker, { left: centerX, top: this.height * 0.19, originX: 'center', originY: 'center', fontFamily: 'Tajawal', fontSize: Math.min(28, this.width * 0.026), fontWeight: 'bold', fill: accent, textAlign: 'center', direction: 'rtl' });
+        this.canvas.add(label);
+        this.layerNames.set(label, 'عنوان تمهيدي');
+      }
       if (subtitle) {
-        const detail = new IText(subtitle, { left: centerX, top: this.height * 0.65, width: this.width * 0.8, originX: 'center', originY: 'center', fontFamily: 'Tajawal', fontSize: Math.min(42, this.width * 0.04), fill: accent, textAlign: 'center', direction: 'rtl' });
+        const detail = new IText(subtitle, { left: centerX, top: this.height * 0.62, width: this.width * 0.74, originX: 'center', originY: 'center', fontFamily: 'Tajawal', fontSize: Math.min(34, this.width * 0.032), fill: foreground, textAlign: 'center', direction: 'rtl', lineHeight: 1.3 });
         this.canvas.add(detail);
-        this.layerNames.set(detail, 'نص مقترح بالذكاء الاصطناعي');
+        this.layerNames.set(detail, 'النص التوضيحي');
+      }
+      if (cta) {
+        const pill = new Rect({ left: centerX, top: this.height * 0.79, originX: 'center', originY: 'center', width: this.width * 0.38, height: this.height * 0.075, fill: accent, rx: 18, ry: 18 });
+        const action = new IText(cta, { left: centerX, top: this.height * 0.79, originX: 'center', originY: 'center', width: this.width * 0.34, fontFamily: 'Cairo', fontSize: Math.min(28, this.width * 0.026), fontWeight: 'bold', fill: background, textAlign: 'center', direction: 'rtl' });
+        this.canvas.add(pill, action);
+        this.layerNames.set(pill, 'زر دعوة للإجراء');
+        this.layerNames.set(action, 'نص الزر');
       }
       this.canvas.setActiveObject(heading);
       this.syncSelection();
       this.canvas.requestRenderAll();
       this.fitCanvas();
       this.changed();
-      this.toast('جهّز الذكاء الاصطناعي اقتراحك. عدّل النصوص والألوان من لوحة الخصائص.');
+      this.aiReply = `تخطيط ${design.layout === 'editorial' ? 'تحريري' : 'متوازن'} بألوان متناسقة وتباين واضح. كل عنصر قابل للتحرير.`;
+      this.aiPrompt = '';
+      this.toast('أُنشئ التصميم بعناصر قابلة للتحريك والتحرير.');
     } catch (error) {
       if (controller.signal.reason?.name === 'TimeoutError') {
         this.toast('استغرق إنشاء الاقتراح وقتاً أطول من المتوقع. جرّب وصفاً أقصر بعد قليل.');

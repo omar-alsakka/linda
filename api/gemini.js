@@ -17,6 +17,7 @@ module.exports = async function handler(request, response) {
   requests.set(ip, recent);
 
   const prompt = request.body?.prompt;
+  const mode = request.body?.mode === 'discuss' ? 'discuss' : 'design';
   if (typeof prompt !== 'string' || !prompt.trim() || prompt.length > 1000) {
     return response.status(400).json({ error: 'Prompt must be 1-1000 characters' });
   }
@@ -28,9 +29,13 @@ module.exports = async function handler(request, response) {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
       body: JSON.stringify({
-        systemInstruction: { parts: [{ text: 'Create a polished social media graphic concept for an Arabic-speaking small business. Reply only with valid JSON, no markdown, with keys title (Arabic, concise, may contain newline), subtitle (Arabic, concise), background, foreground, accent (hex colors). Ensure strong contrast and tasteful harmonious colors.' }] },
+        systemInstruction: { parts: [{ text: mode === 'discuss'
+          ? 'You are a thoughtful Arabic-speaking graphic design partner. Discuss the user\'s idea collaboratively, suggest 2 or 3 distinct visual directions with palette, layout, typography, and content advice, then ask one useful follow-up. Reply in concise natural Arabic text, not JSON. Do not claim that you edited the canvas.'
+          : 'Create a polished, production-ready Arabic social media graphic plan for a small business. Reply only with valid JSON, no markdown, with keys title (concise Arabic headline, use newline only for a deliberate two-line title), subtitle (concise Arabic supporting text), kicker (short context label, e.g. اسم المناسبة), cta (short action label), layout (balanced or editorial), background, foreground, accent (hex colors). Use a clear visual hierarchy, short legible copy, strong contrast, and a tasteful harmonious palette. Avoid long paragraphs and generic filler.' }] },
         contents: [{ parts: [{ text: prompt.trim() }] }],
-        generationConfig: { responseMimeType: 'application/json', responseSchema: { type: 'OBJECT', properties: { title: { type: 'STRING' }, subtitle: { type: 'STRING' }, background: { type: 'STRING' }, foreground: { type: 'STRING' }, accent: { type: 'STRING' } }, required: ['title', 'subtitle', 'background', 'foreground', 'accent'] } }
+        generationConfig: mode === 'discuss'
+          ? { temperature: 0.8, maxOutputTokens: 700 }
+          : { responseMimeType: 'application/json', responseSchema: { type: 'OBJECT', properties: { title: { type: 'STRING' }, subtitle: { type: 'STRING' }, kicker: { type: 'STRING' }, cta: { type: 'STRING' }, layout: { type: 'STRING', enum: ['balanced', 'editorial'] }, background: { type: 'STRING' }, foreground: { type: 'STRING' }, accent: { type: 'STRING' } }, required: ['title', 'subtitle', 'kicker', 'cta', 'layout', 'background', 'foreground', 'accent'] } }
       }),
       signal: controller.signal
     });
