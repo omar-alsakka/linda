@@ -32,11 +32,11 @@ describe('App', () => {
 
     app.applyStyle('luxury');
 
-    expect(heading.fontFamily).toBe('Cairo');
+    expect(heading.fontFamily).toBe('Tajawal');
     expect(heading.charSpacing).toBe(0);
     expect(heading.shadow).toBeTruthy();
     expect(heading.fontSize).toBeCloseTo(44.8);
-    expect(body.fontFamily).toBe('Cairo');
+    expect(body.fontFamily).toBe('Tajawal');
     expect(body.charSpacing).toBe(0);
     expect(body.shadow).toBeNull();
 
@@ -82,7 +82,7 @@ describe('App', () => {
   it('does not enlarge a long luxury heading beyond its available width', () => {
     const app = new App();
     const heading = Object.create(IText.prototype) as IText & { laLunaRole: string; laLunaBaseFontSize: number };
-    Object.assign(heading, { laLunaRole: 'heading', fontFamily: 'Cairo', fontSize: 64, width: 360, textLines: ['a long headline'], charSpacing: 0, shadow: null, laLunaBaseFontSize: 64 });
+    Object.assign(heading, { laLunaRole: 'heading', fontFamily: 'Tajawal', fontSize: 64, width: 360, textLines: ['a long headline'], charSpacing: 0, shadow: null, laLunaBaseFontSize: 64 });
     heading.getLineWidth = (() => 500) as IText['getLineWidth'];
     (heading as IText).set = ((values: Record<string, unknown>) => { Object.assign(heading, values); return heading; }) as IText['set'];
     app.canvas = { getObjects: () => [heading], requestRenderAll: () => undefined } as never;
