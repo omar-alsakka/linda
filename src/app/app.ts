@@ -17,6 +17,7 @@ FabricObject.customProperties = [...new Set([...FabricObject.customProperties, '
         <div class="brand"><div class="brand-mark">L</div><div><strong>La Luna</strong><small>استوديو التصميم</small></div></div>
         <div class="project-name"><span class="status-dot"></span><span>تصميم بدون عنوان</span><span class="save-state">{{ saveState }}</span></div>
         <div class="top-actions">
+          <button class="assistant-toggle" [class.active]="assistantOpen" (click)="assistantOpen = !assistantOpen" [attr.aria-expanded]="assistantOpen" aria-controls="ai-assistant-panel"><span>✦</span> المساعد الذكي</button>
           <button class="icon-button" (click)="toggleTheme()" [attr.aria-label]="lightMode ? 'الوضع الداكن' : 'الوضع الفاتح'" [title]="lightMode ? 'الوضع الداكن' : 'الوضع الفاتح'">{{ lightMode ? '☾' : '☼' }}</button>
           <button class="icon-button" aria-label="معاينة التصميم" title="معاينة التصميم" (click)="previewMode = !previewMode">{{ previewMode ? '✎' : '▣' }}</button>
           <button class="icon-button" aria-label="تراجع" title="تراجع" (click)="undo()" [disabled]="historyIndex <= 0">↶</button>
@@ -54,17 +55,6 @@ FabricObject.customProperties = [...new Set([...FabricObject.customProperties, '
              <div class="custom-palette"><span>لونان مخصصان</span><label><input type="color" aria-label="لون الخلفية المخصص" [value]="customBackground" (input)="customBackground = $any($event.target).value"><span>الخلفية</span></label><label><input type="color" aria-label="لون العناصر المخصص" [value]="customAccent" (input)="customAccent = $any($event.target).value"><span>العناصر</span></label><button (click)="applyCustomPalette()">تطبيق اللونين</button></div>
             <div class="brand-fields"><label class="field-label">هوية العميل</label><input aria-label="اسم النشاط" placeholder="اسم النشاط التجاري" [value]="brandName" (input)="updateBrandName($event)"><input aria-label="لون العلامة التجارية" type="color" [value]="brandColor" (input)="updateBrandColor($event)"><button (click)="addBrandName()">إضافة الاسم للتصميم</button></div>
            </details>
-           <details class="tool-section ai-tool-section" open><summary><span>استوديو التصميم بالذكاء الاصطناعي</span><span class="sample-tag">AI</span></summary>
-             <div class="ai-assistant">
-              <div class="ai-mode-switch" role="group" aria-label="طريقة استخدام الذكاء الاصطناعي"><button [class.active]="aiMode === 'discuss'" (click)="aiMode = 'discuss'">ناقش الفكرة</button><button [class.active]="aiMode === 'design'" (click)="aiMode = 'design'">أنشئ التصميم</button></div>
-              <p>{{ aiMode === 'discuss' ? 'احكِ فكرتك وتناقش مع المساعد حول الأسلوب والألوان قبل البدء. لن تتغير اللوحة.' : 'صف فكرتك بالتفصيل، وسيبني المساعد تخطيطاً متوازناً قابلاً للتعديل على اللوحة.' }}</p>
-              <textarea rows="3" aria-label="وصف الفكرة أو التصميم" [placeholder]="aiMode === 'discuss' ? 'مثال: أريد إعلاناً لمقهى جديد، ما الأسلوب والألوان المناسبة؟' : 'مثال: إعلان افتتاح مقهى بألوان دافئة، عنوان واضح وزر احجز الآن'" [value]="aiPrompt" (input)="aiPrompt = $any($event.target).value"></textarea>
-              @if (aiReply) { <div class="ai-reply" aria-live="polite"><b>{{ aiMode === 'discuss' ? 'رد المساعد' : 'ملخص التصميم' }}</b><p>{{ aiReply }}</p></div> }
-              <small class="ai-note">يستخدم الموقع Gemini بشكل مشترك. المفتاح محفوظ على الخادم ولا يظهر في هذا المتصفح.</small>
-                <button class="secondary-button ai-button" [disabled]="aiBusy" (click)="runAIAssistant()">{{ aiBusy ? 'جارٍ التفكير…' : aiMode === 'discuss' ? 'ناقش الفكرة' : '✦ أنشئ التصميم على اللوحة' }}</button>
-                @if (aiBusy) { <button class="secondary-button ai-button" (click)="cancelAIGeneration()">إلغاء الطلب</button> }
-             </div>
-           </details>
            <details class="tool-section"><summary><span>ملصقات تجريبية</span><span class="sample-tag">عينات</span></summary>
               <div class="sticker-grid"><button (click)="addSticker('coffee')">كوب قهوة<small>La Luna</small></button><button (click)="addSticker('crepe')">كريب<small>La Luna</small></button><button (click)="addSticker('citrus')">حمضيات<small>La Luna</small></button><button (click)="addSticker('moon')">هلال لونا<small>La Luna</small></button><button (click)="addSticker('location')">موقع المحل<small>La Luna</small></button></div>
            </details>
@@ -97,6 +87,24 @@ FabricObject.customProperties = [...new Set([...FabricObject.customProperties, '
             <section class="panel layers-panel"><div class="panel-heading"><span>الطبقات</span><span class="layer-count">{{ layers.length }}</span><button [disabled]="!layers.length" style="margin-right:auto;padding:5px 8px;border:1px solid #493633;border-radius:5px;background:transparent;color:#d58e83;font-size:10px" (click)="deleteAll()">حذف الكل</button></div>@if (layers.length) {<div class="layers-list">@for (item of layers; track item.id) {<div class="layer-row" [class.selected-layer]="item.object === selected" (click)="selectLayer(item.object)"><span class="layer-thumb">{{ item.kind }}</span><span class="layer-name">{{ item.name }}</span><button aria-label="إعادة تسمية" title="إعادة تسمية" (click)="$event.stopPropagation();renameLayer(item.object)">✎</button><button aria-label="تقديم للأمام" title="تقديم للأمام" (click)="$event.stopPropagation();moveLayer(item.object, true)">↑</button><button aria-label="إرسال للخلف" title="إرسال للخلف" (click)="$event.stopPropagation();moveLayer(item.object, false)">↓</button><button [attr.aria-label]="item.object.visible ? 'إخفاء' : 'إظهار'" (click)="$event.stopPropagation();toggleVisible(item.object)">{{ item.object.visible ? '◉' : '○' }}</button><button [attr.aria-label]="item.object.selectable ? 'قفل' : 'فتح'" (click)="$event.stopPropagation();toggleLock(item.object)">{{ item.object.selectable ? '◇' : '◆' }}</button></div>}</div>} @else {<p class="empty-layers">ستظهر العناصر التي تضيفها هنا</p>}</section>
         </aside>
       </section>
+      @if (assistantOpen) {
+        <section id="ai-assistant-panel" class="ai-chat-panel" aria-label="المساعد الذكي">
+          <header class="ai-chat-header"><div><span class="ai-chat-mark">✦</span><div><b>المساعد الذكي</b><small>محادثتك تبقى منفصلة حسب الوضع</small></div></div><button class="ai-close" aria-label="إغلاق المساعد" (click)="assistantOpen = false">×</button></header>
+          <div class="ai-mode-switch" role="group" aria-label="نوع المحادثة"><button [class.active]="aiMode === 'discuss'" (click)="setAIMode('discuss')">ناقش الفكرة</button><button [class.active]="aiMode === 'design'" (click)="setAIMode('design')">أنشئ تصميم</button></div>
+          <p class="ai-chat-description">{{ aiMode === 'discuss' ? 'ناقش فكرتك والأسلوب والألوان. هذه المحادثة لا تغيّر اللوحة.' : 'صف التصميم المطلوب وسأضيفه إلى اللوحة بعناصر قابلة للتعديل.' }}</p>
+          <div class="ai-chat-messages" aria-live="polite">
+            @if (!aiConversations[aiMode].length && !aiBusy) { <div class="ai-chat-empty"><span>✧</span><b>{{ aiMode === 'discuss' ? 'لنطوّر فكرتك معاً' : 'ما التصميم الذي في بالك؟' }}</b><p>{{ aiMode === 'discuss' ? 'ابدأ بوصف فكرتك، وسأقترح لك اتجاهات بصرية مناسبة.' : 'اكتب وصفاً وسأحوّله إلى تصميم قابل للتحرير.' }}</p></div> }
+            @for (message of aiConversations[aiMode]; track $index) { <div class="ai-message" [class.user-message]="message.role === 'user'"><b>{{ message.role === 'user' ? 'أنت' : aiMode === 'discuss' ? 'المساعد' : 'ملخص التصميم' }}</b><p>{{ message.text }}</p></div> }
+            @if (aiBusy && aiRequestMode === aiMode) { <div class="ai-thinking">جارٍ التفكير…</div> }
+          </div>
+          <form class="ai-chat-compose" (submit)="$event.preventDefault(); runAIAssistant()">
+            <textarea rows="2" aria-label="رسالة للمساعد" [placeholder]="aiMode === 'discuss' ? 'اكتب فكرتك أو سؤالك…' : 'صف التصميم الذي تريد إنشاءه…'" [value]="aiPrompt" (input)="aiPrompt = $any($event.target).value" (keydown)="onAIInputKeydown($event)"></textarea>
+            <button type="submit" class="ai-send" [disabled]="aiBusy || !aiPrompt.trim()" [attr.aria-label]="aiMode === 'design' ? 'إنشاء التصميم' : 'إرسال الرسالة'">{{ aiMode === 'design' ? '✦ إنشاء' : 'إرسال ↑' }}</button>
+          </form>
+          <small class="ai-note">كل وضع له محادثة مستقلة ولا يشارك رسائله مع الوضع الآخر.</small>
+          @if (aiBusy) { <button class="ai-cancel" (click)="cancelAIGeneration()">إلغاء الطلب</button> }
+        </section>
+      }
       @if (notice) {<div class="toast" role="status">{{ notice }}</div>}
     </main>
   `,
@@ -115,12 +123,16 @@ export class App implements AfterViewInit, OnDestroy {
   previewMode = false;
   brandName = localStorage.getItem('la-luna-brand-name') || '';
   brandColor = localStorage.getItem('la-luna-brand-color') || '#d9b574';
-  aiPrompt = '';
-  aiReply = '';
+  private readonly aiDrafts: Record<'discuss' | 'design', string> = { discuss: '', design: '' };
+  aiConversations: Record<'discuss' | 'design', { role: 'user' | 'assistant'; text: string }[]> = { discuss: [], design: [] };
   aiMode: 'discuss' | 'design' = 'design';
+  assistantOpen = false;
+  get aiPrompt() { return this.aiDrafts[this.aiMode]; }
+  set aiPrompt(value: string) { this.aiDrafts[this.aiMode] = value; }
   customBackground = '#f2e7d5';
   customAccent = '#d9b574';
   aiBusy = false;
+  aiRequestMode?: 'discuss' | 'design';
   private aiAbortController?: AbortController;
   selected: FabricObject | null = null;
   selectedText = '';
@@ -296,11 +308,19 @@ export class App implements AfterViewInit, OnDestroy {
   updateBrandName(event: Event) { this.brandName = (event.target as HTMLInputElement).value; localStorage.setItem('la-luna-brand-name', this.brandName); }
   updateBrandColor(event: Event) { this.brandColor = (event.target as HTMLInputElement).value; localStorage.setItem('la-luna-brand-color', this.brandColor); }
   addBrandName() { if (!this.brandName.trim()) { this.toast('اكتب اسم النشاط أولاً ليُحفظ ضمن الهوية.'); return; } const object = new IText(this.brandName.trim(), { left: this.width / 2, top: this.height * 0.82, originX: 'center', originY: 'center', width: this.width * 0.76, fontFamily: 'Cairo', fontSize: 36, fill: this.brandColor, textAlign: 'center', direction: 'rtl' }); this.canvas.add(object); this.canvas.setActiveObject(object); this.changed(); }
+  setAIMode(mode: 'discuss' | 'design') { this.aiMode = mode; }
+  onAIInputKeydown(event: KeyboardEvent) { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); this.runAIAssistant(); } }
   async runAIAssistant() {
-    if (!this.aiPrompt.trim()) { this.toast('اكتب وصفاً للتصميم الذي تريده أولاً.'); return; }
+    const requestMode = this.aiMode;
+    const prompt = this.aiPrompt.trim();
+    if (!prompt) { this.toast('اكتب وصفاً أو سؤالاً للمساعد أولاً.'); return; }
     const controller = new AbortController();
     this.aiAbortController = controller;
+    this.aiRequestMode = requestMode;
     this.aiBusy = true;
+    const conversation = this.aiConversations[requestMode];
+    conversation.push({ role: 'user', text: prompt });
+    this.aiDrafts[requestMode] = '';
     const timeout = setTimeout(() => controller.abort(new DOMException('انتهت مهلة إنشاء الاقتراح.', 'TimeoutError')), 30_000);
     try {
       const response = await fetch('/api/gemini', {
@@ -308,8 +328,8 @@ export class App implements AfterViewInit, OnDestroy {
         headers: { 'Content-Type': 'application/json' },
         signal: controller.signal,
         body: JSON.stringify({
-          prompt: this.aiPrompt.trim(),
-          mode: this.aiMode
+          messages: conversation.slice(-19).map(message => ({ role: message.role === 'assistant' ? 'model' : 'user', text: message.text })),
+          mode: requestMode
         })
       });
       if (!response.ok) {
@@ -321,9 +341,8 @@ export class App implements AfterViewInit, OnDestroy {
       const result = await response.json();
       const raw = result.candidates?.[0]?.content?.parts?.map((part: { text?: string }) => part.text || '').join('');
       if (!raw) throw new Error('لم ترجع خدمة AI اقتراحاً صالحاً.');
-      if (this.aiMode === 'discuss') {
-        this.aiReply = raw.trim();
-        this.aiPrompt = '';
+      if (requestMode === 'discuss') {
+        conversation.push({ role: 'assistant', text: raw.trim() });
         return;
       }
       const design = JSON.parse(raw) as { title?: string; subtitle?: string; kicker?: string; cta?: string; layout?: string; background?: string; foreground?: string; accent?: string };
@@ -372,8 +391,7 @@ export class App implements AfterViewInit, OnDestroy {
       this.canvas.requestRenderAll();
       this.fitCanvas();
       this.changed();
-      this.aiReply = `تخطيط ${design.layout === 'editorial' ? 'تحريري' : 'متوازن'} بألوان متناسقة وتباين واضح. كل عنصر قابل للتحرير.`;
-      this.aiPrompt = '';
+      conversation.push({ role: 'assistant', text: `تخطيط ${design.layout === 'editorial' ? 'تحريري' : 'متوازن'} بألوان متناسقة وتباين واضح. كل عنصر قابل للتحرير.` });
       this.toast('أُنشئ التصميم بعناصر قابلة للتحريك والتحرير.');
     } catch (error) {
       if (controller.signal.reason?.name === 'TimeoutError') {
@@ -382,7 +400,7 @@ export class App implements AfterViewInit, OnDestroy {
       }
       if (controller.signal.aborted) return;
       this.toast(error instanceof Error ? error.message : 'تعذر إنشاء التصميم. تحقق من اتصال الإنترنت.');
-    } finally { clearTimeout(timeout); if (this.aiAbortController === controller) { this.aiAbortController = undefined; this.aiBusy = false; } }
+    } finally { clearTimeout(timeout); if (this.aiAbortController === controller) { this.aiAbortController = undefined; this.aiRequestMode = undefined; this.aiBusy = false; } }
   }
   cancelAIGeneration() { this.aiAbortController?.abort(); this.aiAbortController = undefined; this.aiBusy = false; this.toast('تم إلغاء إنشاء الاقتراح.'); }
   fitSelectedImage() { if (!(this.selected instanceof FabricImage)) return; const scale = Math.max(this.width / (this.selected.width || 1), this.height / (this.selected.height || 1)); this.selected.set({ left: (this.width - (this.selected.width || 1) * scale) / 2, top: (this.height - (this.selected.height || 1) * scale) / 2, scaleX: scale, scaleY: scale }); this.selected.setCoords(); this.canvas.requestRenderAll(); this.changed(); }
