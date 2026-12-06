@@ -26,3 +26,7 @@
 @media(max-width:760px){.tool-section{width:100%}.canvas-area{overflow:hidden;min-height:0}.right-panel{display:flex;overflow:visible}.properties-panel{overflow:visible}.layers-panel{min-height:130px;max-height:260px}.ai-reply{max-height:180px}}
 .custom-palette{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:9px 8px;padding:9px;border:1px solid #3c3b34;border-radius:6px;background:#22231f}.custom-palette>span{grid-column:1/-1;color:#d9b574;font-size:10px;font-weight:600}.custom-palette label{display:flex;align-items:center;gap:6px;min-width:0;color:#b8b8b0;font-size:9px}.custom-palette input[type=color]{width:28px;height:26px;padding:2px;border:1px solid #4a4941;border-radius:4px;background:#292a26;cursor:pointer}.custom-palette button{grid-column:1/-1;padding:7px;border:1px solid #75603d;border-radius:5px;background:#393226;color:#f0d7a5;font-size:10px}.custom-palette button:hover{background:#49402f}.light-theme .custom-palette{background:#f8f5ee;border-color:#ded6c8}.light-theme .custom-palette label{color:#625e54}.light-theme .custom-palette button{background:#eee5d3;color:#4b3b20}
 .canvas-wrap{max-width:none;max-height:none}.canvas-wrap canvas{max-width:none;max-height:none}
+.palette { min-width:0; }
+.palette-luna { background:linear-gradient(135deg,#050505 46%,#ffd629 47% 70%,#fff 71%); }
+.palette-citrus { background:linear-gradient(135deg,#ffd629 42%,#050505 43% 66%,#f47755 67%); }
+.palette-caption { margin:-3px 8px 8px;color:#aaa99f;font-size:9px;line-height:1.6; }

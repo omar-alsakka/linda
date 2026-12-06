@@ -67,6 +67,18 @@ describe('App', () => {
     expect(accent.fill).toBe('#aa3377');
   });
 
+  it('applies the La Luna brand palette to the canvas', () => {
+    const app = new App();
+    app.canvas = { backgroundColor: '', getObjects: () => [], getActiveObject: () => undefined, requestRenderAll: () => undefined } as never;
+    (app as unknown as { changed: () => void }).changed = () => undefined;
+
+    app.applyPalette('luna');
+
+    expect(app.canvas.backgroundColor).toBe('#050505');
+    expect(app.customBackground).toBe('#050505');
+    expect(app.customAccent).toBe('#ffd629');
+  });
+
   it('does not enlarge a long luxury heading beyond its available width', () => {
     const app = new App();
     const heading = Object.create(IText.prototype) as IText & { laLunaRole: string; laLunaBaseFontSize: number };
