@@ -8,6 +8,14 @@
 .check-row input {accent-color:#d9b574}
 .secondary-button {width:100%;margin:7px 0}
 .secondary-button:disabled {opacity:.55;cursor:wait}
+.stroke-options { margin:0 6px 7px; color:#b8b8b0; font-size:10px; }
+.stroke-options>div { display:flex; gap:5px; margin-top:6px; }
+.stroke-options button { flex:1; height:30px; display:grid; place-items:center; border:1px solid #3a3b35; border-radius:5px; background:#292a26; }
+.stroke-options button.active { border-color:#d9b574; background:#393226; }
+.stroke-options i { display:block; min-width:3px; min-height:3px; border-radius:50%; background:#d9b574; }
+.property-stroke-options { margin:13px 0 7px; }
+.light-theme .stroke-options button { background:#f8f5ee; border-color:#ded6c8; }
+.light-theme .stroke-options button.active { background:#eee5d3; border-color:#b08f58; }
 .app-shell { --bg:#171816; --panel:#20211f; --line:#343530; --muted:#888980; --gold:#d9b574; min-height:100vh; color:#ece9e1; background:var(--bg); font-size:13px; }
 .topbar { height:68px; display:flex; align-items:center; justify-content:space-between; padding:0 24px; border-bottom:1px solid #30312c; background:#1b1c19; gap:20px; }
 .brand { display:flex; align-items:center; gap:10px; min-width:190px; }.brand-mark { width:34px;height:34px;display:grid;place-items:center;border:1px solid #9a7a48;border-radius:50%;color:#e2c48f;font:italic 22px Georgia; }.brand strong,.brand small { display:block }.brand strong { font:600 16px Georgia,serif;letter-spacing:1.5px;color:#f2eee5 }.brand small { margin-top:3px;color:#8f9088;font-size:10px;letter-spacing:.5px }

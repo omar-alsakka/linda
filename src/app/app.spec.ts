@@ -1,5 +1,5 @@
 import { App } from './app';
-import { IText, Rect } from 'fabric';
+import { IText, Line, Rect } from 'fabric';
 
 describe('App', () => {
   it('starts with the square social post dimensions', () => {
@@ -107,5 +107,29 @@ describe('App', () => {
     Object.defineProperties(area, { clientWidth: { value: 600, configurable: true }, clientHeight: { value: 800, configurable: true } });
     app.fitCanvas();
     expect(app.zoomLevel).toBeCloseTo(600 / 1080);
+  });
+
+  it('updates the selected line thickness from the five size options', () => {
+    const app = new App();
+    const line = new Line([0, 0, 100, 0], { strokeWidth: 4 });
+    app.selected = line;
+    app.canvas = { requestRenderAll: () => undefined } as never;
+    (app as unknown as { changed: () => void }).changed = () => undefined;
+
+    app.setStrokeWidth(14);
+
+    expect(line.strokeWidth).toBe(14);
+    expect(app.strokeSizes).toEqual([2, 4, 8, 14, 22]);
+  });
+
+  it('updates the free drawing brush thickness', () => {
+    const app = new App();
+    const brush = { width: 8 };
+    app.canvas = { freeDrawingBrush: brush } as never;
+
+    app.setStrokeWidth(22, true);
+
+    expect(brush.width).toBe(22);
+    expect(app.drawingStrokeWidth).toBe(22);
   });
 });
