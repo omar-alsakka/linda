@@ -4,6 +4,9 @@ import { openDB, IDBPDatabase } from 'idb';
 
 type SavedProject = { json: string; width: number; height: number };
 type HistorySnapshot = { json: string; width: number; height: number };
+type LaLunaObject = FabricObject & { laLunaRole?: string; laLunaName?: string };
+
+FabricObject.customProperties = [...new Set([...FabricObject.customProperties, 'laLunaRole', 'laLunaName'])];
 
 @Component({
   selector: 'app-root',
@@ -43,9 +46,10 @@ type HistorySnapshot = { json: string; width: number; height: number };
            <details class="tool-section"><summary><span>قوالب قابلة للتعديل</span><span class="sample-tag">٨ قوالب</span></summary>
              <select class="wide-select template-select" aria-label="اختر قالباً" (change)="applyTemplate($event)"><option value="">اختر قالباً...</option><option value="hiring">إعلان توظيف</option><option value="project">تحديث مشروع</option><option value="opening">قريباً الافتتاح</option><option value="coffee">عرض مقهى</option><option value="sale">عرض وتخفيض</option><option value="event">دعوة فعالية</option><option value="menu">طبق اليوم</option><option value="launch">إطلاق منتج</option></select>
            </details>
-           <details class="tool-section"><summary><span>أنماط وألوان</span><span class="sample-tag">تجربة سريعة</span></summary>
-            <div class="palette-row"><button class="palette palette-sand" aria-label="ألوان رملية" (click)="applyPalette('sand')"></button><button class="palette palette-rose" aria-label="ألوان وردية" (click)="applyPalette('rose')"></button><button class="palette palette-olive" aria-label="ألوان زيتونية" (click)="applyPalette('olive')"></button><button class="palette palette-night" aria-label="ألوان ليلية" (click)="applyPalette('night')"></button></div>
-            <div class="style-row"><button (click)="applyStyle('minimal')">بسيط</button><button (click)="applyStyle('luxury')">فاخر</button><button (click)="applyStyle('playful')">مرح</button></div>
+            <details class="tool-section" open><summary><span>أنماط وألوان</span><span class="sample-tag">تجربة سريعة</span></summary>
+              <div class="palette-row"><button class="palette palette-sand" aria-label="ألوان رملية" title="ألوان رملية" (click)="applyPalette('sand')"></button><button class="palette palette-rose" aria-label="ألوان وردية" title="ألوان وردية" (click)="applyPalette('rose')"></button><button class="palette palette-olive" aria-label="ألوان زيتونية" title="ألوان زيتونية" (click)="applyPalette('olive')"></button><button class="palette palette-night" aria-label="ألوان ليلية" title="ألوان ليلية" (click)="applyPalette('night')"></button></div>
+             <div class="style-row"><button (click)="applyStyle('minimal')">بسيط</button><button (click)="applyStyle('luxury')">فاخر</button><button (click)="applyStyle('playful')">مرح</button></div>
+             <div class="custom-palette"><span>لونان مخصصان</span><label><input type="color" aria-label="لون الخلفية المخصص" [value]="customBackground" (input)="customBackground = $any($event.target).value"><span>الخلفية</span></label><label><input type="color" aria-label="لون العناصر المخصص" [value]="customAccent" (input)="customAccent = $any($event.target).value"><span>العناصر</span></label><button (click)="applyCustomPalette()">تطبيق اللونين</button></div>
             <div class="brand-fields"><label class="field-label">هوية العميل</label><input aria-label="اسم النشاط" placeholder="اسم النشاط التجاري" [value]="brandName" (input)="updateBrandName($event)"><input aria-label="لون العلامة التجارية" type="color" [value]="brandColor" (input)="updateBrandColor($event)"><button (click)="addBrandName()">إضافة الاسم للتصميم</button></div>
            </details>
            <details class="tool-section ai-tool-section" open><summary><span>استوديو التصميم بالذكاء الاصطناعي</span><span class="sample-tag">AI</span></summary>
@@ -112,6 +116,8 @@ export class App implements AfterViewInit, OnDestroy {
   aiPrompt = '';
   aiReply = '';
   aiMode: 'discuss' | 'design' = 'design';
+  customBackground = '#f2e7d5';
+  customAccent = '#d9b574';
   aiBusy = false;
   private aiAbortController?: AbortController;
   selected: FabricObject | null = null;
@@ -179,8 +185,8 @@ export class App implements AfterViewInit, OnDestroy {
   private setDisplaySize() { this.displayWidth = Math.round(this.width * this.zoomLevel); this.displayHeight = Math.round(this.height * this.zoomLevel); if (this.canvas) this.canvas.setDimensions({ width: this.displayWidth, height: this.displayHeight }, { cssOnly: true }); }
   changeSize(event: Event) { const size = (event.target as HTMLSelectElement).value; this.width = 1080; this.height = size === 'story' ? 1920 : size === 'portrait' ? 1350 : 1080; this.canvas.setDimensions({ width: this.width, height: this.height }); this.fitCanvas(); this.changed(); }
   selectTool(_tool: string) { this.canvas.isDrawingMode = false; this.drawing = false; this.canvas.selection = true; }
-  addText(text: string, style: 'heading' | 'body' = 'body') { const obj = new IText(text, { left: this.width / 2 - 180, top: this.height / 2 - 30, width: 360, fontFamily: 'Tahoma', fontSize: style === 'heading' ? 64 : 32, fontWeight: style === 'heading' ? 'bold' : 'normal', fill: '#292722', textAlign: 'center', direction: 'rtl', originX: 'left', originY: 'top' }); this.canvas.add(obj); this.canvas.setActiveObject(obj); this.canvas.requestRenderAll(); this.changed(); }
-  addShape(shape: string) { let object: FabricObject; if (shape === 'circle') object = new Circle({ radius: 90, fill: '#d9b574', left: this.width / 2 - 90, top: this.height / 2 - 90 }); else if (shape === 'line') { const line = new Line([0, 0, 220, 0], { stroke: '#292722', strokeWidth: 6, left: this.width / 2 - 110, top: this.height / 2 }); this.canvas.add(line); const arrow = new Triangle({ width: 22, height: 24, fill: '#292722', angle: 90, left: this.width / 2 + 95, top: this.height / 2 - 11 }); this.canvas.add(arrow); this.canvas.setActiveObject(line); this.changed(); return; } else object = new Rect({ width: 250, height: 150, rx: 12, ry: 12, fill: '#d9b574', left: this.width / 2 - 125, top: this.height / 2 - 75 }); this.canvas.add(object); this.canvas.setActiveObject(object); this.canvas.requestRenderAll(); this.changed(); }
+  addText(text: string, style: 'heading' | 'body' = 'body') { const obj = new IText(text, { left: this.width / 2 - 180, top: this.height / 2 - 30, width: 360, fontFamily: 'Cairo', fontSize: style === 'heading' ? 64 : 32, fontWeight: style === 'heading' ? 'bold' : 'normal', fill: '#292722', textAlign: 'center', direction: 'rtl', originX: 'left', originY: 'top' }); this.canvas.add(obj); this.setLayer(obj, style === 'heading' ? 'عنوان' : 'نص', style === 'heading' ? 'heading' : 'text'); this.canvas.setActiveObject(obj); this.canvas.requestRenderAll(); this.changed(); }
+  addShape(shape: string) { let object: FabricObject; if (shape === 'circle') object = new Circle({ radius: 90, fill: '#d9b574', left: this.width / 2 - 90, top: this.height / 2 - 90 }); else if (shape === 'line') { const line = new Line([0, 0, 220, 0], { stroke: '#292722', strokeWidth: 6, left: this.width / 2 - 110, top: this.height / 2 }); this.canvas.add(line); const arrow = new Triangle({ width: 22, height: 24, fill: '#292722', angle: 90, left: this.width / 2 + 95, top: this.height / 2 - 11 }); this.setLayer(line, 'خط وسهم', 'shape-line'); this.setLayer(arrow, 'رأس السهم', 'shape'); this.canvas.setActiveObject(line); this.changed(); return; } else object = new Rect({ width: 250, height: 150, rx: 12, ry: 12, fill: '#d9b574', left: this.width / 2 - 125, top: this.height / 2 - 75 }); this.setLayer(object, shape === 'circle' ? 'دائرة' : 'مستطيل', 'shape'); this.canvas.add(object); this.canvas.setActiveObject(object); this.canvas.requestRenderAll(); this.changed(); }
   toggleDrawing() { this.drawing = !this.drawing; this.canvas.isDrawingMode = this.drawing; this.canvas.selection = !this.drawing; if (this.drawing) { this.canvas.freeDrawingBrush = new PencilBrush(this.canvas); this.canvas.freeDrawingBrush.width = 8; this.canvas.freeDrawingBrush.color = this.drawingColor; } }
   setDrawingColor(event: Event) { this.drawingColor = (event.target as HTMLInputElement).value; if (this.canvas?.freeDrawingBrush) this.canvas.freeDrawingBrush.color = this.drawingColor; }
   async addImage(event: Event) { const input = event.target as HTMLInputElement; const file = input.files?.[0]; if (!file) return; if (file.size > 12 * 1024 * 1024) { this.toast('الصورة كبيرة جداً. صغّرها إلى أقل من 12 ميغابايت قبل الإضافة.'); input.value = ''; return; } try { const src = await new Promise<string>((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(reader.result as string); reader.onerror = reject; reader.readAsDataURL(file); }); const image = await FabricImage.fromURL(src); const scale = Math.max(this.width / (image.width || 1), this.height / (image.height || 1)); image.set({ left: (this.width - (image.width || 1) * scale) / 2, top: (this.height - (image.height || 1) * scale) / 2, scaleX: scale, scaleY: scale }); this.canvas.add(image); this.canvas.sendObjectToBack(image); this.canvas.setActiveObject(image); this.imageBrightness = 1; this.imageBlur = 0; this.changed(); } catch { this.toast('تعذر تحميل الصورة المحددة.'); } input.value = ''; }
@@ -216,11 +222,66 @@ export class App implements AfterViewInit, OnDestroy {
     const titleObject = new IText(preset.title, { left: centerX, top: this.height * 0.34, width: this.width * 0.78, originX: 'center', originY: 'center', fontFamily: 'Cairo', fontSize: Math.min(92, this.width * 0.085), fontWeight: 'bold', fill: preset.foreground, textAlign: 'center', direction: 'rtl', lineHeight: 1.15 });
     const subObject = new IText(preset.subtitle, { left: centerX, top: this.height * 0.64, width: this.width * 0.78, originX: 'center', originY: 'center', fontFamily: 'Tajawal', fontSize: Math.min(42, this.width * 0.04), fill: preset.accent, textAlign: 'center', direction: 'rtl' });
     const rule = new Rect({ left: centerX, top: this.height * 0.23, originX: 'center', originY: 'center', width: this.width * 0.2, height: Math.max(6, this.width * 0.006), fill: preset.accent, rx: 3, ry: 3 });
-    this.canvas.add(rule, titleObject, subObject); this.layerNames.set(rule, 'خط زخرفي'); this.layerNames.set(titleObject, 'عنوان القالب'); this.layerNames.set(subObject, 'نص توضيحي'); this.canvas.setActiveObject(titleObject); this.syncSelection(); this.canvas.requestRenderAll(); this.fitCanvas(); this.changed(); select.value = '';
+    this.canvas.add(rule, titleObject, subObject); this.setLayer(rule, 'خط زخرفي', 'accent'); this.setLayer(titleObject, 'عنوان القالب', 'heading'); this.setLayer(subObject, 'نص توضيحي', 'body'); this.canvas.setActiveObject(titleObject); this.syncSelection(); this.canvas.requestRenderAll(); this.fitCanvas(); this.changed(); select.value = '';
   }
   toggleTheme() { this.lightMode = !this.lightMode; document.documentElement.classList.toggle('light-theme', this.lightMode); localStorage.setItem('la-luna-theme', this.lightMode ? 'light' : 'dark'); }
-  applyPalette(palette: string) { const colors: Record<string, [string, string, string]> = { sand: ['#f2e7d5', '#292722', '#d9b574'], rose: ['#f3d9ce', '#6f302b', '#d9a51f'], olive: ['#e7e2d2', '#26392f', '#a66f54'], night: ['#232522', '#fffaf1', '#d9b574'] }; const [background, foreground, accent] = colors[palette] || colors['sand']; this.canvas.backgroundColor = background; for (const object of this.canvas.getObjects()) { if (object instanceof IText) object.set('fill', object === this.selected ? foreground : accent); else if (object instanceof Rect) object.set('fill', accent); } this.canvas.requestRenderAll(); this.syncSelection(); this.changed(); }
-  applyStyle(style: string) { for (const object of this.canvas.getObjects()) if (object instanceof IText) { object.set({ fontFamily: style === 'luxury' ? 'Georgia' : style === 'playful' ? 'Tajawal' : 'Cairo', fontWeight: style === 'minimal' ? 'normal' : 'bold', charSpacing: style === 'luxury' ? 35 : 0 }); } this.canvas.requestRenderAll(); this.changed(); }
+  applyPalette(palette: string) { const colors: Record<string, [string, string, string]> = { sand: ['#f2e7d5', '#292722', '#d9b574'], rose: ['#f3d9ce', '#6f302b', '#d9a51f'], olive: ['#e7e2d2', '#26392f', '#a66f54'], night: ['#232522', '#fffaf1', '#d9b574'] }; const [background, foreground, accent] = colors[palette] || colors['sand']; this.customBackground = background; this.customAccent = accent; this.applyColors(background, foreground, accent); }
+  applyCustomPalette() { const background = this.customBackground; const accent = this.customAccent; this.applyColors(background, this.getReadableTextColor(background), accent); }
+  private applyColors(background: string, foreground: string, accent: string) {
+    if (!this.canvas) return;
+    this.canvas.backgroundColor = background;
+    for (const object of this.canvas.getObjects()) {
+      const role = (object as LaLunaObject).laLunaRole || '';
+      if (object instanceof IText && role === 'button-text') {
+        object.set('fill', background);
+      } else if (object instanceof IText && ['heading', 'body'].includes(role)) {
+        object.set('fill', foreground);
+      } else if (object instanceof IText && ['kicker', 'text'].includes(role)) {
+        object.set('fill', accent);
+      } else if (object instanceof IText && !role) {
+        object.set('fill', foreground);
+      } else if (object instanceof Circle && (role === 'ornament' || (!role && String(object.fill).startsWith('rgba')))) {
+        object.set('fill', `${accent}20`);
+      } else if (object instanceof Circle) {
+        object.set('fill', accent);
+      } else if (object instanceof Rect && object.left === 0 && object.top === 0 && object.width === this.width && object.height === this.height) {
+        object.set('fill', background);
+      } else if (object instanceof Rect && (role === 'frame' || (!role && String(object.fill).startsWith('rgba') && !!object.stroke))) {
+        object.set('stroke', `${accent}88`);
+      } else if (object instanceof Rect && role === 'accent') {
+        object.set('fill', accent);
+      } else if (object instanceof Rect && (role === 'shape' || (!role && !String(object.fill).startsWith('rgba')))) {
+        object.set('fill', accent);
+      } else if (object instanceof Triangle && role === 'shape') {
+        object.set('fill', accent);
+      } else if (object instanceof Line && role === 'shape-line') {
+        object.set('stroke', accent);
+      }
+    }
+    this.canvas.requestRenderAll();
+    this.syncSelection();
+    this.changed();
+  }
+  private getReadableTextColor(background: string) {
+    const channels = background.slice(1).match(/.{2}/g)?.map(channel => parseInt(channel, 16) / 255).map(value => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4) || [1, 1, 1];
+    return channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722 > 0.42 ? '#292722' : '#fffaf1';
+  }
+  applyStyle(style: string) {
+    const textObjects = this.canvas.getObjects().filter((object): object is IText => object instanceof IText);
+    for (const object of textObjects) {
+      const role = (object as LaLunaObject).laLunaRole || '';
+      const isHeading = role === 'heading' || role === 'kicker' || role === 'title';
+      if (style === 'luxury') {
+        object.set({ fontFamily: 'Cairo', fontWeight: isHeading ? 'bold' : 'normal', charSpacing: isHeading ? 8 : 0, shadow: isHeading ? new Shadow({ color: 'rgba(0,0,0,0.2)', blur: 4, offsetX: 0, offsetY: 2 }) : null });
+      } else if (style === 'playful') {
+        object.set({ fontFamily: 'Tajawal', fontWeight: 'bold', charSpacing: 0, shadow: null });
+      } else {
+        object.set({ fontFamily: 'Cairo', fontWeight: isHeading ? 'bold' : 'normal', charSpacing: 0, shadow: null });
+      }
+    }
+    this.canvas.requestRenderAll();
+    this.changed();
+  }
   updateBrandName(event: Event) { this.brandName = (event.target as HTMLInputElement).value; localStorage.setItem('la-luna-brand-name', this.brandName); }
   updateBrandColor(event: Event) { this.brandColor = (event.target as HTMLInputElement).value; localStorage.setItem('la-luna-brand-color', this.brandColor); }
   addBrandName() { if (!this.brandName.trim()) { this.toast('اكتب اسم النشاط أولاً ليُحفظ ضمن الهوية.'); return; } const object = new IText(this.brandName.trim(), { left: this.width / 2, top: this.height * 0.82, originX: 'center', originY: 'center', width: this.width * 0.76, fontFamily: 'Cairo', fontSize: 36, fill: this.brandColor, textAlign: 'center', direction: 'rtl' }); this.canvas.add(object); this.canvas.setActiveObject(object); this.changed(); }
@@ -271,29 +332,29 @@ export class App implements AfterViewInit, OnDestroy {
       const frame = new Rect({ left: margin, top: margin, width: this.width - margin * 2, height: this.height - margin * 2, fill: 'rgba(0,0,0,0)', stroke: `${accent}88`, strokeWidth: Math.max(2, this.width * 0.002), rx: 22, ry: 22, selectable: false, evented: false });
       const ornament = new Circle({ left: this.width * 0.74, top: this.height * 0.17, radius: this.width * 0.16, fill: `${accent}20`, selectable: false, evented: false });
       this.canvas.add(frame, ornament);
-      this.layerNames.set(frame, 'إطار زخرفي');
-      this.layerNames.set(ornament, 'زخرفة لونية');
+      this.setLayer(frame, 'إطار زخرفي', 'frame');
+      this.setLayer(ornament, 'زخرفة لونية', 'ornament');
       const heading = new IText(title, { left: centerX, top: this.height * 0.43, width: this.width * 0.76, originX: 'center', originY: 'center', fontFamily: 'Cairo', fontSize: Math.min(88, this.width * 0.082), fontWeight: 'bold', fill: foreground, textAlign: 'center', direction: 'rtl', lineHeight: 1.25 });
       const rule = new Rect({ left: centerX, top: this.height * 0.28, originX: 'center', originY: 'center', width: this.width * 0.18, height: Math.max(6, this.width * 0.006), fill: accent, rx: 3, ry: 3 });
       this.canvas.add(rule, heading);
-      this.layerNames.set(rule, 'خط زخرفي');
-      this.layerNames.set(heading, 'العنوان الرئيسي');
+      this.setLayer(rule, 'خط زخرفي', 'accent');
+      this.setLayer(heading, 'العنوان الرئيسي', 'heading');
       if (kicker) {
         const label = new IText(kicker, { left: centerX, top: this.height * 0.19, originX: 'center', originY: 'center', fontFamily: 'Tajawal', fontSize: Math.min(28, this.width * 0.026), fontWeight: 'bold', fill: accent, textAlign: 'center', direction: 'rtl' });
         this.canvas.add(label);
-        this.layerNames.set(label, 'عنوان تمهيدي');
+        this.setLayer(label, 'عنوان تمهيدي', 'kicker');
       }
       if (subtitle) {
         const detail = new IText(subtitle, { left: centerX, top: this.height * 0.62, width: this.width * 0.74, originX: 'center', originY: 'center', fontFamily: 'Tajawal', fontSize: Math.min(34, this.width * 0.032), fill: foreground, textAlign: 'center', direction: 'rtl', lineHeight: 1.3 });
         this.canvas.add(detail);
-        this.layerNames.set(detail, 'النص التوضيحي');
+        this.setLayer(detail, 'النص التوضيحي', 'body');
       }
       if (cta) {
         const pill = new Rect({ left: centerX, top: this.height * 0.79, originX: 'center', originY: 'center', width: this.width * 0.38, height: this.height * 0.075, fill: accent, rx: 18, ry: 18 });
         const action = new IText(cta, { left: centerX, top: this.height * 0.79, originX: 'center', originY: 'center', width: this.width * 0.34, fontFamily: 'Cairo', fontSize: Math.min(28, this.width * 0.026), fontWeight: 'bold', fill: background, textAlign: 'center', direction: 'rtl' });
         this.canvas.add(pill, action);
-        this.layerNames.set(pill, 'زر دعوة للإجراء');
-        this.layerNames.set(action, 'نص الزر');
+        this.setLayer(pill, 'زر دعوة للإجراء', 'accent');
+        this.setLayer(action, 'نص الزر', 'button-text');
       }
       this.canvas.setActiveObject(heading);
       this.syncSelection();
@@ -391,8 +452,9 @@ export class App implements AfterViewInit, OnDestroy {
   private async restoreHistory() { const snapshot = JSON.parse(this.history[this.historyIndex]) as HistorySnapshot; this.restoring = true; try { await this.canvas.loadFromJSON(snapshot.json); this.width = snapshot.width; this.height = snapshot.height; this.canvas.setDimensions({ width: this.width, height: this.height }); this.fitCanvas(); this.canvas.renderAll(); } finally { this.restoring = false; } this.syncLayers(); this.scheduleSave(); }
   private changed(record = true) { if (!this.canvas || this.restoring) return; this.syncLayers(); if (record) { const snapshot: HistorySnapshot = { json: JSON.stringify(this.canvas.toJSON()), width: this.width, height: this.height }; const serialized = JSON.stringify(snapshot); if (this.history[this.historyIndex] !== serialized) { this.history = this.history.slice(0, this.historyIndex + 1); this.history.push(serialized); if (this.history.length > 50) this.history.shift(); this.historyIndex = this.history.length - 1; } } this.scheduleSave(); }
   private scheduleSave() { clearTimeout(this.saveTimer); this.saveState = 'جارٍ الحفظ…'; this.saveTimer = setTimeout(async () => { try { if (!this.db) this.db = await openDB('la-luna-editor', 1, { upgrade(db) { db.createObjectStore('project'); } }); const data: SavedProject = { json: JSON.stringify(this.canvas.toJSON()), width: this.width, height: this.height }; await this.db.put('project', data, 'current'); this.saveState = 'حُفظ محلياً'; } catch { this.saveState = 'تعذر الحفظ'; this.toast('تعذر الحفظ المحلي، ربما امتلأت مساحة المتصفح. صغّر الصور وصدّر عملك الآن.'); } }, 500); }
-  private syncLayers() { this.layers = [...this.canvas.getObjects()].reverse().map((object, index) => ({ id: index, object, kind: object.type === 'i-text' ? 'T' : object.type === 'image' ? '▧' : object.type === 'path' ? '〰' : '◇', name: this.layerNames.get(object) || (object.type === 'i-text' ? (object as IText).text.slice(0, 22) || 'نص' : object.type === 'image' ? 'صورة' : object.type === 'path' ? 'رسم حر' : 'شكل') })); }
-  renameLayer(object: FabricObject) { const current = this.layerNames.get(object) || (object instanceof IText ? object.text.slice(0, 22) : object.type === 'image' ? 'صورة' : 'شكل'); const name = window.prompt('اسم الطبقة', current); if (name?.trim()) { this.layerNames.set(object, name.trim()); this.changed(); } }
+  private syncLayers() { this.layers = [...this.canvas.getObjects()].reverse().map((object, index) => ({ id: index, object, kind: object.type === 'i-text' ? 'T' : object.type === 'image' ? '▧' : object.type === 'path' ? '〰' : '◇', name: this.layerNames.get(object) || (object as LaLunaObject).laLunaName || (object instanceof IText ? object.text.slice(0, 22) || 'نص' : object.type === 'image' ? 'صورة' : object.type === 'path' ? 'رسم حر' : 'شكل') })); }
+  private setLayer(object: FabricObject, name: string, role: string) { this.layerNames.set(object, name); (object as LaLunaObject).laLunaRole = role; (object as LaLunaObject).laLunaName = name; }
+  renameLayer(object: FabricObject) { const current = this.layerNames.get(object) || (object as LaLunaObject).laLunaName || (object instanceof IText ? object.text.slice(0, 22) : object.type === 'image' ? 'صورة' : 'شكل'); const name = window.prompt('اسم الطبقة', current); if (name?.trim()) { this.layerNames.set(object, name.trim()); (object as LaLunaObject).laLunaName = name.trim(); this.changed(); } }
   private snapObject(object?: FabricObject) {
     if (!object) return;
     this.clearSnapGuides();
