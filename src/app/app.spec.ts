@@ -1,5 +1,5 @@
 import { App } from './app';
-import { IText, Line, Rect } from 'fabric';
+import { Gradient, IText, Line, Rect, Shadow } from 'fabric';
 
 describe('App', () => {
   it('starts with the square social post dimensions', () => {
@@ -131,5 +131,64 @@ describe('App', () => {
 
     expect(brush.width).toBe(22);
     expect(app.drawingStrokeWidth).toBe(22);
+  });
+
+  it('applies a directional linear gradient to selected editable text and shapes', () => {
+    const app = new App();
+    const shape = new Rect({ width: 120, height: 80, fill: '#000000' });
+    app.selected = shape;
+    app.gradientStart = '#112233';
+    app.gradientEnd = '#aabbcc';
+    app.gradientDirection = 'horizontal';
+    app.canvas = { requestRenderAll: () => undefined } as never;
+    (app as unknown as { changed: () => void }).changed = () => undefined;
+
+    app.applyGradient();
+
+    expect(shape.fill).toBeInstanceOf(Gradient);
+    expect((shape.fill as Gradient<'linear'>).coords).toMatchObject({ x1: 0, y1: 0, x2: 120, y2: 0 });
+    expect((shape.fill as Gradient<'linear'>).colorStops.map(stop => stop.color)).toEqual(['#112233', '#aabbcc']);
+    expect(shape.toObject().fill).toMatchObject({ type: 'linear', colorStops: [{ color: '#112233' }, { color: '#aabbcc' }] });
+  });
+
+  it('updates editable text shadow color and offsets', () => {
+    const app = new App();
+    const text = Object.create(IText.prototype) as IText;
+    Object.assign(text, { shadow: new Shadow({ color: '#000000', blur: 12, offsetX: 2, offsetY: 3 }), set(values: Record<string, unknown>) { if (typeof values === 'string') Object.assign(this, { [values]: arguments[1] }); else Object.assign(this, values); return this; }, toObject() { return { shadow: this.shadow?.toObject() }; } });
+    app.selected = text;
+    app.shadowColor = '#123456';
+    app.shadowBlur = 20;
+    app.shadowX = -4;
+    app.shadowY = 7;
+    app.canvas = { requestRenderAll: () => undefined } as never;
+    (app as unknown as { changed: () => void }).changed = () => undefined;
+
+    (app as unknown as { updateTextShadow: () => void }).updateTextShadow();
+
+    expect(text.shadow).toMatchObject({ color: '#123456', blur: 20, offsetX: -4, offsetY: 7 });
+    expect(text.toObject().shadow).toMatchObject({ color: '#123456', blur: 20, offsetX: -4, offsetY: 7 });
+  });
+
+  it('stores the background gradient as an editable canvas layer', () => {
+    const app = new App();
+    const objects: Rect[] = [];
+    const canvas = {
+      backgroundColor: '#ffffff',
+      getObjects: () => objects,
+      add: (object: Rect) => objects.push(object),
+      sendObjectToBack: () => undefined,
+      requestRenderAll: () => undefined
+    };
+    app.canvas = canvas as never;
+    (app as unknown as { setLayer: (object: Rect, name: string, role: string) => void }).setLayer = (object, name, role) => Object.assign(object, { laLunaName: name, laLunaRole: role });
+    (app as unknown as { changed: () => void }).changed = () => undefined;
+
+    app.applyBackgroundGradient();
+
+    expect(canvas.backgroundColor).toBe('rgba(0,0,0,0)');
+    expect(objects).toHaveLength(1);
+    expect(objects[0].fill).toBeInstanceOf(Gradient);
+    expect((objects[0] as Rect & { laLunaRole: string }).laLunaRole).toBe('background-gradient');
+    expect(objects[0].toObject().fill).toMatchObject({ type: 'linear' });
   });
 });

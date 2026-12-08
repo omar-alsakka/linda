@@ -24,6 +24,7 @@
     "@tailwindcss/postcss": "^4.3.5",
     "fabric": "^7.4.0",
     "idb": "^8.0.4",
+    "jspdf": "^4.2.1",
     "pdfjs-dist": "^6.5.438",
     "postcss": "^8.5.34",
     "rxjs": "~7.8.0",
