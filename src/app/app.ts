@@ -15,7 +15,7 @@ FabricObject.customProperties = [...new Set([...FabricObject.customProperties, '
   template: `
     <main class="app-shell" dir="rtl">
       <header class="topbar">
-        <div class="brand"><div class="brand-mark">L</div><div><strong>La Luna</strong><small>استوديو التصميم</small></div></div>
+        <div class="brand"><div class="brand-mark">L</div><div><strong>Linda</strong><small>استوديو التصميم</small></div></div>
         <div class="project-name"><span class="status-dot"></span><span>تصميم بدون عنوان</span><span class="save-state">{{ saveState }}</span></div>
         <div class="top-actions">
           <button class="assistant-toggle" [class.active]="assistantOpen" (click)="assistantOpen = !assistantOpen" [attr.aria-expanded]="assistantOpen" aria-controls="ai-assistant-panel"><span>✦</span> المساعد الذكي</button>
@@ -32,6 +32,7 @@ FabricObject.customProperties = [...new Set([...FabricObject.customProperties, '
       <section class="workspace">
         <aside class="tool-panel panel" [class.preview-hidden]="previewMode">
           <div class="panel-heading"><span>الأدوات</span><span class="subtle">01 — 06</span></div>
+          <div class="primary-tools" aria-label="الأدوات الأساسية">
           <button class="tool-item active" (click)="selectTool('select')"><span class="tool-icon">⌖</span><span><b>تحديد</b><small>تحريك وتعديل العناصر</small></span><kbd>V</kbd></button>
           <button class="tool-item" (click)="addText('عنوان جديد','heading')"><span class="tool-icon">T</span><span><b>إضافة نص</b><small>عنوان أو نص عادي</small></span><kbd>T</kbd></button>
           <button class="tool-item" (click)="addShape('rect')"><span class="tool-icon">▱</span><span><b>مستطيل</b><small>عنصر هندسي</small></span></button>
@@ -43,10 +44,9 @@ FabricObject.customProperties = [...new Set([...FabricObject.customProperties, '
           <input #imageInput type="file" accept="image/*" hidden (change)="addImage($event)">
           <button class="tool-item" (click)="pdfInput.click()"><span class="tool-icon">PDF</span><span><b>إضافة صورة من PDF</b><small>استيراد الصفحة الأولى</small></span></button>
           <input #pdfInput type="file" accept="application/pdf,.pdf" hidden (change)="addPdfPage($event)">
+          </div>
            <details class="tool-section"><summary><span>عناصر La Luna</span><span class="sample-tag">الهوية</span></summary>
               <div class="asset-card" (click)="addLogo()" tabindex="0" role="button"><div class="asset-preview"><span class="moon">☾</span> LA LUNA</div><div><b>شعار نصي بالهلال</b><small>هلال أصفر واسم أبيض</small></div><span class="add-mark">+</span></div>
-              <div class="asset-card" (click)="addSticker('moon')" tabindex="0" role="button"><div class="star-preview">☾</div><div><b>هلال لونا</b><small>زخرفة قابلة للتلوين</small></div><span class="add-mark">+</span></div>
-              <div class="asset-card" (click)="addSticker('citrus')" tabindex="0" role="button"><div class="star-preview">◉</div><div><b>شريحة حمضيات</b><small>زخرفة للمشروبات</small></div><span class="add-mark">+</span></div>
             </details>
            <details class="tool-section"><summary><span>قوالب قابلة للتعديل</span><span class="sample-tag">٨ قوالب</span></summary>
              <select class="wide-select template-select" aria-label="اختر قالباً" (change)="applyTemplate($event)"><option value="">اختر قالباً...</option><option value="hiring">إعلان توظيف</option><option value="project">تحديث مشروع</option><option value="opening">قريباً الافتتاح</option><option value="coffee">عرض مقهى</option><option value="sale">عرض وتخفيض</option><option value="event">دعوة فعالية</option><option value="menu">طبق اليوم</option><option value="launch">إطلاق منتج</option></select>
@@ -85,8 +85,7 @@ FabricObject.customProperties = [...new Set([...FabricObject.customProperties, '
               <div class="field-label">الموضع <span class="subtle">بكسل</span></div><div class="position-row"><label>X<input type="number" [value]="selected.left || 0" (change)="updatePosition('left',$event)"></label><label>Y<input type="number" [value]="selected.top || 0" (change)="updatePosition('top',$event)"></label></div><div class="align-row"><button title="محاذاة لليسار" (click)="alignObjects('left')">⇤</button><button title="توسيط أفقي" (click)="alignObjects('centerX')">↔</button><button title="محاذاة لليمين" (click)="alignObjects('right')">⇥</button><button title="توسيط عمودي" (click)="alignObjects('centerY')">↕</button><button title="محاذاة للأعلى" (click)="alignObjects('top')">↑</button><button title="محاذاة للأسفل" (click)="alignObjects('bottom')">↓</button></div><div class="align-row"><button (click)="groupSelection()">تجميع</button><button (click)="ungroupSelection()">فك التجميع</button></div>
               <button class="delete-button" (click)="deleteSelected()">⌫ <span>حذف العنصر</span></button>
             } @else {
-              <div class="empty-inspector"><div>✳</div><b>ابدأ بتصميمك</b><p>اختر عنصراً على اللوحة لتعديل خصائصه، أو أضف نصاً وشكلاً من الأدوات.</p></div>
-              <button class="secondary-button" (click)="imageInput.click()">تحميل صورة للخلفية</button>
+               <div class="empty-inspector"><div>✳</div><b>ابدأ بتصميمك</b><p>اختر عنصراً على اللوحة لتعديل خصائصه، أو أضف نصاً وشكلاً من الأدوات.</p></div>
               <label class="field-label">خلفية التصميم</label><div class="swatches"><button style="--swatch:#fffaf1" aria-label="خلفية عاجية" (click)="setBackground('#fffaf1')"></button><button style="--swatch:#f2e7d5" aria-label="خلفية رملية" (click)="setBackground('#f2e7d5')"></button><button style="--swatch:#20211f" aria-label="خلفية داكنة" (click)="setBackground('#20211f')"></button><button style="--swatch:#e5bfc4" aria-label="خلفية وردية" (click)="setBackground('#e5bfc4')"></button><input type="color" aria-label="لون خلفية مخصص" (input)="setBackgroundInput($event)"></div>
                <div class="hint-box"><span>✦</span><p>كل عنصر في تصميمك قابل للتحريك والتعديل. جرّب إضافة نص للبدء.</p></div><div class="color-row"><input type="color" aria-label="لون التدرّج الأول للخلفية" [value]="gradientStart" (input)="gradientStart = $any($event.target).value"><input type="color" aria-label="لون التدرّج الثاني للخلفية" [value]="gradientEnd" (input)="gradientEnd = $any($event.target).value"></div><button class="secondary-button" (click)="applyBackgroundGradient()">تدرّج خلفية التصميم</button>
             }
