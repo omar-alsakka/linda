@@ -29,9 +29,12 @@ FabricObject.customProperties = [...new Set([...FabricObject.customProperties, '
         </div>
       </header>
 
-      <section class="workspace">
-        <aside class="tool-panel panel" [class.preview-hidden]="previewMode">
-          <div class="panel-heading"><span>الأدوات</span><span class="subtle">01 — 06</span></div>
+      <section class="workspace" [class.tools-collapsed]="toolsCollapsed" [class.properties-collapsed]="propertiesCollapsed">
+        <aside class="tool-panel panel" [class.preview-hidden]="previewMode" [class.collapsed-panel]="toolsCollapsed">
+          @if (toolsCollapsed) {
+            <button class="collapsed-toggle" aria-label="فتح الأدوات" title="فتح الأدوات" (click)="toolsCollapsed = false"><span>🧰</span></button>
+          } @else {
+          <div class="panel-heading"><span>الأدوات</span><button class="panel-toggle" aria-label="طي الأدوات" title="طي الأدوات" (click)="toolsCollapsed = true">‹</button></div>
           <div class="primary-tools" aria-label="الأدوات الأساسية">
           <button class="tool-item active" (click)="selectTool('select')"><span class="tool-icon">⌖</span><span><b>تحديد</b><small>تحريك وتعديل العناصر</small></span><kbd>V</kbd></button>
           <button class="tool-item" (click)="addText('عنوان جديد','heading')"><span class="tool-icon">T</span><span><b>إضافة نص</b><small>عنوان أو نص عادي</small></span><kbd>T</kbd></button>
@@ -62,7 +65,8 @@ FabricObject.customProperties = [...new Set([...FabricObject.customProperties, '
               <div class="sticker-grid"><button (click)="addSticker('citrus')">حمضيات<small>La Luna</small></button><button (click)="addSticker('moon')">هلال لونا<small>La Luna</small></button><button (click)="addSticker('location')">موقع المحل<small>La Luna</small></button></div>
            </details>
           <div class="panel-footer"><span class="footer-orbit">◌</span><span>ملفاتك تبقى على جهازك</span></div>
-        </aside>
+          }
+         </aside>
 
         <section class="stage" [class.preview-stage]="previewMode">
           <div class="stage-meta"><div><span class="eyebrow">مساحة العمل</span><strong>{{ width }} × {{ height }} <small>px</small></strong></div><div class="zoom-controls"><button aria-label="تصغير" (click)="zoom(-0.1)">−</button><span>{{ (zoomLevel * 100).toFixed(0) }}%</span><button aria-label="تكبير" (click)="zoom(0.1)">+</button><button aria-label="ملاءمة الشاشة" title="ملاءمة الشاشة" (click)="fitCanvas()">⤢</button></div></div>
@@ -70,8 +74,11 @@ FabricObject.customProperties = [...new Set([...FabricObject.customProperties, '
           <div class="stage-bottom"><span><i class="live-dot"></i> جاهز للتصميم</span><span>اسحب العناصر لتغيير موضعها</span></div>
         </section>
 
-         <aside class="right-panel" [class.preview-hidden]="previewMode">
-          <section class="panel properties-panel"><div class="panel-heading"><span>الخصائص</span><span class="subtle">{{ selected ? 'العنصر المحدد' : 'لوحة التصميم' }}</span></div>
+          <aside class="right-panel" [class.preview-hidden]="previewMode" [class.collapsed-panel]="propertiesCollapsed">
+           @if (propertiesCollapsed) {
+             <button class="collapsed-toggle" aria-label="فتح الخصائص" title="فتح الخصائص" (click)="propertiesCollapsed = false"><span>⚙️</span></button>
+           } @else {
+           <section class="panel properties-panel"><div class="panel-heading"><span>الخصائص</span><span class="subtle">{{ selected ? 'العنصر المحدد' : 'لوحة التصميم' }}</span><button class="panel-toggle" aria-label="طي الخصائص" title="طي الخصائص" (click)="propertiesCollapsed = true">›</button></div>
             @if (selected) {
               <label class="field-label">النص</label><textarea rows="2" [value]="selectedText" (input)="updateText($event)" placeholder="اكتب النص هنا"></textarea>
               <label class="field-label">لون العنصر</label><div class="color-row"><input type="color" [value]="selectedColor" (input)="updateColor($event)"><span>{{ selectedColor }}</span><button (click)="updateColorValue('#d9b574')">ذهبي</button></div>
@@ -79,7 +86,7 @@ FabricObject.customProperties = [...new Set([...FabricObject.customProperties, '
               @if (isImageSelected) {<div class="panel-heading assets-heading"><span>تحرير الصورة</span></div><button class="secondary-button" (click)="fitSelectedImage()">ملاءمة الصورة للكانفاس</button><div class="background-removal"><b>إزالة خلفية الصورة</b><small>اضغطي الزر لمعالجة الصورة وإبقاء العنصر فقط.</small><button class="background-removal-button" [disabled]="backgroundRemovalBusy" (click)="removeSelectedImageBackground()">{{ backgroundRemovalBusy ? backgroundRemovalStatus : '✦ إزالة الخلفية مجاناً' }}</button><small class="ai-note">المعالجة على جهازك في الخلفية. أول مرة فقط تحتاج إنترنت لتنزيل النموذج.</small></div><label class="field-label">تعتيم الصورة <b>{{ (imageBrightness * 100).toFixed(0) }}%</b></label><input class="range" type="range" min="0.25" max="1.5" step="0.05" [value]="imageBrightness" (input)="setImageBrightness($event)"><label class="field-label">Blur / تغبيش الصورة <b>{{ imageBlur }}</b></label><input class="range" type="range" min="0" max="0.2" step="0.01" [value]="imageBlur" (input)="setImageBlur($event)"><label class="field-label">Pixelate / مربعات <b>{{ imagePixelate }}</b></label><input class="range" type="range" min="0" max="40" step="1" [value]="imagePixelate" (input)="setImagePixelate($event)"><button class="secondary-button" (click)="addTextBackdrop()">إضافة طبقة شفافة خلف النص</button>}
               @if (isStrokeSelected) {<div class="stroke-options property-stroke-options"><span>سماكة الخط <b>{{ selectedStrokeWidth }}</b></span><div>@for (size of strokeSizes; track size) {<button [class.active]="selectedStrokeWidth === size" [attr.aria-label]="'سماكة ' + size" [title]="'سماكة ' + size" (click)="setStrokeWidth(size)"><i [style.width.px]="size" [style.height.px]="size"></i></button>}</div></div>}
                 @if (isTextSelected || isShapeSelected) {<div class="color-row"><input type="color" aria-label="لون التدرّج الأول" [value]="gradientStart" (input)="gradientStart = $any($event.target).value"><input type="color" aria-label="لون التدرّج الثاني" [value]="gradientEnd" (input)="gradientEnd = $any($event.target).value"><select aria-label="اتجاه التدرّج" (change)="gradientDirection = $any($event.target).value"><option value="horizontal">أفقي</option><option value="vertical">عمودي</option><option value="diagonal">قطري</option></select></div><button class="secondary-button" (click)="applyGradient()">تطبيق التدرّج</button>}
-                @if (isTextSelected) {<div class="color-row"><input type="color" aria-label="لون الظل" [value]="shadowColor" (input)="setShadowColor($event)"><span>لون الظل</span></div><label class="field-label">تمويه الظل <b>{{ shadowBlur }}</b></label><input class="range" type="range" min="0" max="40" [value]="shadowBlur" (input)="setShadowValue('blur', $event)"><label class="field-label">إزاحة أفقية <b>{{ shadowX }}</b></label><input class="range" type="range" min="-30" max="30" [value]="shadowX" (input)="setShadowValue('x', $event)"><label class="field-label">إزاحة عمودية <b>{{ shadowY }}</b></label><input class="range" type="range" min="-30" max="30" [value]="shadowY" (input)="setShadowValue('y', $event)">}
+                 @if (isTextSelected) {<button class="secondary-button" (click)="addTextShadowLayer()">✦ إضافة ظل كنص منفصل</button><div class="color-row"><input type="color" aria-label="لون الظل" [value]="shadowColor" (input)="setShadowColor($event)"><span>لون الظل</span></div><label class="field-label">تمويه الظل <b>{{ shadowBlur }}</b></label><input class="range" type="range" min="0" max="40" [value]="shadowBlur" (input)="setShadowValue('blur', $event)"><label class="field-label">إزاحة أفقية <b>{{ shadowX }}</b></label><input class="range" type="range" min="-30" max="30" [value]="shadowX" (input)="setShadowValue('x', $event)"><label class="field-label">إزاحة عمودية <b>{{ shadowY }}</b></label><input class="range" type="range" min="-30" max="30" [value]="shadowY" (input)="setShadowValue('y', $event)">}
                <button class="secondary-button" (click)="duplicateObject(selected)">⧉ نسخ العنصر</button>
               <label class="field-label">الشفافية <b>{{ (selectedOpacity * 100).toFixed(0) }}%</b></label><input class="range" type="range" min="0.1" max="1" step="0.05" [value]="selectedOpacity" (input)="updateOpacity($event)">
               <div class="field-label">الموضع <span class="subtle">بكسل</span></div><div class="position-row"><label>X<input type="number" [value]="selected.left || 0" (change)="updatePosition('left',$event)"></label><label>Y<input type="number" [value]="selected.top || 0" (change)="updatePosition('top',$event)"></label></div><div class="align-row"><button title="محاذاة لليسار" (click)="alignObjects('left')">⇤</button><button title="توسيط أفقي" (click)="alignObjects('centerX')">↔</button><button title="محاذاة لليمين" (click)="alignObjects('right')">⇥</button><button title="توسيط عمودي" (click)="alignObjects('centerY')">↕</button><button title="محاذاة للأعلى" (click)="alignObjects('top')">↑</button><button title="محاذاة للأسفل" (click)="alignObjects('bottom')">↓</button></div><div class="align-row"><button (click)="groupSelection()">تجميع</button><button (click)="ungroupSelection()">فك التجميع</button></div>
@@ -91,7 +98,8 @@ FabricObject.customProperties = [...new Set([...FabricObject.customProperties, '
             }
           </section>
             <section class="panel layers-panel"><div class="panel-heading"><span>الطبقات</span><span class="layer-count">{{ layers.length }}</span><button [disabled]="!layers.length" style="margin-right:auto;padding:5px 8px;border:1px solid #493633;border-radius:5px;background:transparent;color:#d58e83;font-size:10px" (click)="deleteAll()">حذف الكل</button></div>@if (layers.length) {<div class="layers-list">@for (item of layers; track item.id) {<div class="layer-row" [class.selected-layer]="item.object === selected" (click)="selectLayer(item.object)"><span class="layer-thumb">{{ item.kind }}</span><span class="layer-name">{{ item.name }}</span><button aria-label="نسخ الطبقة" title="نسخ الطبقة" (click)="$event.stopPropagation();duplicateObject(item.object)">⧉</button><button aria-label="إعادة تسمية" title="إعادة تسمية" (click)="$event.stopPropagation();renameLayer(item.object)">✎</button><button aria-label="تقديم للأمام" title="تقديم للأمام" (click)="$event.stopPropagation();moveLayer(item.object, true)">↑</button><button aria-label="إرسال للخلف" title="إرسال للخلف" (click)="$event.stopPropagation();moveLayer(item.object, false)">↓</button><button [attr.aria-label]="item.object.visible ? 'إخفاء' : 'إظهار'" (click)="$event.stopPropagation();toggleVisible(item.object)">{{ item.object.visible ? '◉' : '○' }}</button><button [attr.aria-label]="item.object.selectable ? 'قفل' : 'فتح'" (click)="$event.stopPropagation();toggleLock(item.object)">{{ item.object.selectable ? '◇' : '◆' }}</button></div>}</div>} @else {<p class="empty-layers">ستظهر العناصر التي تضيفها هنا</p>}</section>
-        </aside>
+           }
+         </aside>
       </section>
       @if (assistantOpen) {
         <section id="ai-assistant-panel" class="ai-chat-panel" aria-label="المساعد الذكي">
@@ -133,6 +141,8 @@ export class App implements AfterViewInit, OnDestroy {
   aiConversations: Record<'discuss' | 'design', { role: 'user' | 'assistant'; text: string }[]> = { discuss: [], design: [] };
   aiMode: 'discuss' | 'design' = 'design';
   assistantOpen = false;
+  toolsCollapsed = true;
+  propertiesCollapsed = true;
   get aiPrompt() { return this.aiDrafts[this.aiMode]; }
   set aiPrompt(value: string) { this.aiDrafts[this.aiMode] = value; }
   customBackground = '#f2e7d5';
@@ -502,6 +512,18 @@ export class App implements AfterViewInit, OnDestroy {
   setShadowColor(event: Event) { this.shadowColor = (event.target as HTMLInputElement).value; this.updateTextShadow(); }
   setShadowValue(key: 'blur' | 'x' | 'y', event: Event) { const value = Number((event.target as HTMLInputElement).value); if (key === 'blur') this.shadowBlur = value; else if (key === 'x') this.shadowX = value; else this.shadowY = value; this.updateTextShadow(); }
   private updateTextShadow() { if (!(this.selected instanceof IText) || !this.selected.shadow) return; this.selected.set('shadow', new Shadow({ color: this.shadowColor, blur: this.shadowBlur, offsetX: this.shadowX, offsetY: this.shadowY })); this.canvas.requestRenderAll(); this.changed(); }
+  async addTextShadowLayer() {
+    if (!(this.selected instanceof IText)) return;
+    const source = this.selected;
+    const shadow = await source.clone();
+    shadow.set({ left: (source.left || 0) + this.shadowX, top: (source.top || 0) + this.shadowY, fill: this.shadowColor, stroke: undefined, strokeWidth: 0, shadow: null });
+    this.canvas.add(shadow);
+    this.canvas.sendObjectBackwards(shadow);
+    this.setLayer(shadow, 'ظل النص المنفصل', 'text-shadow-layer');
+    this.canvas.setActiveObject(source);
+    this.canvas.requestRenderAll();
+    this.changed();
+  }
   exportPng() { try { this.download(this.canvas.toDataURL({ format: 'png', multiplier: 1 }), 'la-luna-design.png'); } catch { this.toast('تعذر تصدير الصورة. تحقق من مساحة الذاكرة المتاحة.'); } }
   exportSvg() { try { const svg = this.canvas.toSVG(); this.download(URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' })), 'la-luna-design.svg'); } catch { this.toast('تعذر تصدير SVG لهذا التصميم.'); } }
   exportPdf() { try { const pdf = new jsPDF({ orientation: this.width >= this.height ? 'landscape' : 'portrait', unit: 'px', format: [this.width, this.height] }); pdf.addImage(this.canvas.toDataURL({ format: 'png', multiplier: 1 }), 'PNG', 0, 0, this.width, this.height); pdf.save('la-luna-design.pdf'); } catch { this.toast('تعذر تصدير PDF.'); } }
