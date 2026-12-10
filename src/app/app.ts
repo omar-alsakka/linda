@@ -370,14 +370,14 @@ export class App implements AfterViewInit, OnDestroy {
     const conversation = this.aiConversations[requestMode];
     conversation.push({ role: 'user', text: prompt });
     this.aiDrafts[requestMode] = '';
-    const timeout = setTimeout(() => controller.abort(new DOMException('انتهت مهلة إنشاء الاقتراح.', 'TimeoutError')), requestMode === 'design' ? 150_000 : 65_000);
+    const timeout = setTimeout(() => controller.abort(new DOMException('انتهت مهلة إنشاء الاقتراح.', 'TimeoutError')), requestMode === 'design' ? 150_000 : 30_000);
     try {
       const response = await fetch('/api/gemini', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         signal: controller.signal,
         body: JSON.stringify({
-          messages: conversation.slice(-19).map(message => ({ role: message.role === 'assistant' ? 'model' : 'user', text: message.text })),
+          messages: conversation.slice(requestMode === 'discuss' ? -7 : -19).map(message => ({ role: message.role === 'assistant' ? 'model' : 'user', text: message.text })),
           mode: requestMode
         })
       });

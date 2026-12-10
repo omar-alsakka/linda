@@ -233,6 +233,34 @@ describe('App', () => {
     fetchMock.mockRestore();
   });
 
+  it('limits discuss history to recent turns and recovers after a timed-out request', async () => {
+    vi.useFakeTimers();
+    const app = new App();
+    app.aiMode = 'discuss';
+    app.aiPrompt = 'سؤال جديد';
+    app.aiConversations.discuss = Array.from({ length: 10 }, (_, index) => ({
+      role: index % 2 === 0 ? 'user' as const : 'assistant' as const,
+      text: `رسالة ${index}`
+    }));
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation((_input, init) => new Promise((_resolve, reject) => {
+      init?.signal?.addEventListener('abort', () => reject(init.signal?.reason), { once: true });
+    }));
+
+    const request = app.runAIAssistant();
+    const body = JSON.parse(String(fetchMock.mock.calls[0][1]?.body));
+    expect(body.messages).toHaveLength(7);
+    expect(body.messages[0].text).toBe('رسالة 4');
+    expect(body.messages.at(-1)).toMatchObject({ role: 'user', text: 'سؤال جديد' });
+
+    await vi.advanceTimersByTimeAsync(30_000);
+    await request;
+
+    expect(app.aiBusy).toBe(false);
+    expect(app.aiConversations.discuss.at(-1)?.text).toContain('انتهت مهلة الانتظار');
+    fetchMock.mockRestore();
+    vi.useRealTimers();
+  });
+
   it('shows a useful assistant message when a discuss request fails', async () => {
     const app = new App();
     app.aiMode = 'discuss';
