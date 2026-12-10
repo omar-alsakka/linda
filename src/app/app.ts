@@ -31,8 +31,22 @@ FabricObject.customProperties = [...new Set([...FabricObject.customProperties, '
 
       <section class="workspace" [class.tools-collapsed]="toolsCollapsed" [class.properties-collapsed]="propertiesCollapsed">
         <aside class="tool-panel panel" [class.preview-hidden]="previewMode" [class.collapsed-panel]="toolsCollapsed">
+          <input #imageInput type="file" accept="image/*" hidden (change)="addImage($event)">
+          <input #pdfInput type="file" accept="application/pdf,.pdf" hidden (change)="addPdfPage($event)">
           @if (toolsCollapsed) {
-            <button class="collapsed-toggle" aria-label="فتح الأدوات" title="فتح الأدوات" (click)="toolsCollapsed = false"><span>🧰</span></button>
+            <nav class="tool-rail" aria-label="اختصارات الأدوات">
+              <button class="rail-button" (click)="selectTool('select')" title="تحديد" aria-label="تحديد"><span>⌖</span></button>
+              <button class="rail-button" (click)="addText('عنوان جديد','heading')" title="إضافة نص" aria-label="إضافة نص"><span>T</span></button>
+              <button class="rail-button" (click)="addShape('rect')" title="مستطيل" aria-label="مستطيل"><span>▱</span></button>
+              <button class="rail-button" (click)="addShape('circle')" title="دائرة" aria-label="دائرة"><span>◯</span></button>
+              <button class="rail-button" (click)="addShape('line')" title="خط وسهم" aria-label="خط وسهم"><span>╱</span></button>
+              <button class="rail-button" [class.active]="drawing" (click)="toggleDrawing()" title="رسم حر" aria-label="رسم حر"><span>〰</span></button>
+              @if (drawing) {<label class="rail-color" title="لون الرسم"><input type="color" aria-label="لون الرسم الحر" [value]="drawingColor" (input)="setDrawingColor($event)"></label>}
+              <span class="rail-separator" aria-hidden="true"></span>
+              <button class="rail-button" (click)="imageInput.click()" title="تحميل صورة" aria-label="تحميل صورة"><span>▧</span></button>
+              <button class="rail-button" (click)="pdfInput.click()" title="إضافة صورة من PDF" aria-label="إضافة صورة من PDF"><span class="rail-text">PDF</span></button>
+              <button class="rail-expand" aria-label="فتح الأدوات" title="فتح كل الأدوات" (click)="toolsCollapsed = false"><span>🧰</span></button>
+            </nav>
           } @else {
           <div class="panel-heading"><span>الأدوات</span><button class="panel-toggle" aria-label="طي الأدوات" title="طي الأدوات" (click)="toolsCollapsed = true">‹</button></div>
           <div class="primary-tools" aria-label="الأدوات الأساسية">
@@ -44,9 +58,7 @@ FabricObject.customProperties = [...new Set([...FabricObject.customProperties, '
           <button class="tool-item" [class.active]="drawing" (click)="toggleDrawing()"><span class="tool-icon">〰</span><span><b>رسم حر</b><small>ارسم على لوحة التصميم</small></span></button>
           @if (drawing) {<label class="drawing-color"><span>لون الرسم</span><input type="color" aria-label="لون الرسم الحر" [value]="drawingColor" (input)="setDrawingColor($event)"></label><div class="stroke-options" aria-label="سماكة الرسم الحر"><span>سماكة الخط</span><div>@for (size of strokeSizes; track size) {<button [class.active]="drawingStrokeWidth === size" [attr.aria-label]="'سماكة ' + size" [title]="'سماكة ' + size" (click)="setStrokeWidth(size, true)"><i [style.width.px]="size" [style.height.px]="size"></i></button>}</div></div>}
           <button class="tool-item" (click)="imageInput.click()"><span class="tool-icon">▧</span><span><b>تحميل صورة</b><small>من جهازك فقط</small></span></button>
-          <input #imageInput type="file" accept="image/*" hidden (change)="addImage($event)">
           <button class="tool-item" (click)="pdfInput.click()"><span class="tool-icon">PDF</span><span><b>إضافة صورة من PDF</b><small>استيراد الصفحة الأولى</small></span></button>
-          <input #pdfInput type="file" accept="application/pdf,.pdf" hidden (change)="addPdfPage($event)">
           </div>
            <details class="tool-section"><summary><span>عناصر La Luna</span><span class="sample-tag">الهوية</span></summary>
               <div class="asset-card" (click)="addLogo()" tabindex="0" role="button"><div class="asset-preview"><span class="moon">☾</span> LA LUNA</div><div><b>شعار نصي بالهلال</b><small>هلال أصفر واسم أبيض</small></div><span class="add-mark">+</span></div>
