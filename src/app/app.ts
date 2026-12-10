@@ -25,7 +25,7 @@ FabricObject.customProperties = [...new Set([...FabricObject.customProperties, '
           <button class="icon-button" aria-label="إعادة" title="إعادة" (click)="redo()" [disabled]="historyIndex >= history.length - 1">↷</button>
           <span class="divider"></span>
            <select aria-label="مقاس التصميم" (change)="changeSize($event)"><option value="square">منشور مربع · 1080 × 1080</option><option value="portrait">منشور طولي · 1080 × 1350</option><option value="story">قصة · 1080 × 1920</option></select>
-            <button class="icon-button transparent-export" title="تصدير PNG بخلفية شفافة" aria-label="تصدير PNG بخلفية شفافة" (click)="exportTransparentPng()">PNG شفاف</button><details class="export-menu"><summary class="export-button"><span>↓</span> تصدير <span class="export-caret">⌄</span></summary><div class="export-options"><button (click)="exportPng()">PNG</button><button (click)="exportSvg()">SVG</button><button (click)="exportPdf()">PDF</button></div></details>
+            <button class="icon-button transparent-export" title="تصدير PNG بخلفية شفافة" aria-label="تصدير PNG بخلفية شفافة" (click)="exportTransparentPng()">PNG</button><details class="export-menu"><summary class="export-button"><span>↓</span> تصدير <span class="export-caret">⌄</span></summary><div class="export-options"><button (click)="exportPng()">PNG</button><button (click)="exportSvg()">SVG</button><button (click)="exportPdf()">PDF</button></div></details>
         </div>
       </header>
 
