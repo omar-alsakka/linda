@@ -192,20 +192,24 @@ describe('App', () => {
     expect(objects[0].toObject().fill).toMatchObject({ type: 'linear' });
   });
 
-  it('changes the selected text font without changing its content', () => {
+  it('changes the selected text font without changing its content and recalculates bounds', async () => {
     const app = new App();
-    const text = Object.create(IText.prototype) as IText & { set(key: string, value: unknown): IText };
-    Object.assign(text, { text: 'نص تجريبي لا يجب أن يختفي', fontFamily: 'The Year of Handicrafts', set(key: string, value: unknown) { Object.assign(this, { [key]: value }); return this; } });
+    const text = Object.create(IText.prototype) as IText & { set(key: string | Record<string, unknown>, value?: unknown): IText };
+    const initDimensions = vi.fn();
+    const setCoords = vi.fn();
+    Object.assign(text, { text: 'نص تجريبي طويل لا يجب أن يختفي حتى عند تكبير الخط', fontFamily: 'The Year of Handicrafts', set(key: string | Record<string, unknown>, value?: unknown) { if (typeof key === 'string') Object.assign(this, { [key]: value }); else Object.assign(this, key); return this; }, initDimensions, setCoords });
     app.selected = text;
     app.canvas = { requestRenderAll: () => undefined } as never;
     (app as unknown as { syncSelection: () => void }).syncSelection = () => { app.selectedText = text.text; };
     (app as unknown as { changed: () => void }).changed = () => undefined;
 
-    app.updateFont({ target: { value: 'Kufyan Arabic' } } as unknown as Event);
+    await app.updateFont({ target: { value: 'Cairo' } } as unknown as Event);
 
-    expect(text.text).toBe('نص تجريبي لا يجب أن يختفي');
-    expect(text.fontFamily).toBe('Kufyan Arabic');
+    expect(text.text).toBe('نص تجريبي طويل لا يجب أن يختفي حتى عند تكبير الخط');
+    expect(text.fontFamily).toBe('Cairo');
     expect(app.selectedText).toBe(text.text);
+    expect(initDimensions).toHaveBeenCalledOnce();
+    expect(setCoords).toHaveBeenCalledOnce();
   });
 
   it('sends the conversation history with the selected discuss mode and keeps it isolated', async () => {

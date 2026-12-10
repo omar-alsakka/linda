@@ -1,5 +1,8 @@
 @import "tailwindcss";
 @import "./app/app.css";
+@import "@fontsource/cairo/arabic-400.css";
+@import "@fontsource/alexandria/arabic-400.css";
+@import "@fontsource/ibm-plex-sans-arabic/arabic-400.css";
 
 @font-face {
   font-family: "Kufyan Arabic";
