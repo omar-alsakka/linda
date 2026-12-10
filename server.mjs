@@ -52,7 +52,7 @@ async function gemini(request, response) {
   const controller = new AbortController();
   try {
     response.on('close', () => { if (!response.writableEnded) controller.abort(); });
-    const result = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent', {
+    const result = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
       body: JSON.stringify({
@@ -112,14 +112,14 @@ async function geminiImage(request, response) {
   const controller = new AbortController();
   try {
     response.on('close', () => { if (!response.writableEnded) controller.abort(); });
-    const result = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image:generateContent', {
+    const result = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite-image:generateContent', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
       body: JSON.stringify({
         contents: [{ parts: [{ text: `Create a high-quality, visually striking image asset for this Arabic social media design. Generate only the artwork/photograph, no text, letters, logos, borders, or poster layout. Subject and mood: ${prompt.trim()}` }] }],
         generationConfig: { responseModalities: ['TEXT', 'IMAGE'] }
       }),
-      signal: AbortSignal.any([controller.signal, AbortSignal.timeout(90_000)])
+      signal: AbortSignal.any([controller.signal, AbortSignal.timeout(50_000)])
     });
     if (!result.ok) {
       const status = result.status === 429 ? 429 : result.status === 400 || result.status === 401 || result.status === 403 ? 502 : 502;

@@ -330,4 +330,5 @@ describe('App', () => {
     expect(app.aiBusy).toBe(false);
     fetchMock.mockRestore();
   });
+
 });

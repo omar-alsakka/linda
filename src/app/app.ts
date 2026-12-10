@@ -443,6 +443,11 @@ export class App implements AfterViewInit, OnDestroy {
         this.setLayer(pill, 'زر دعوة للإجراء', 'accent');
         this.setLayer(action, 'نص الزر', 'button-text');
       }
+      this.canvas.setActiveObject(heading);
+      this.syncSelection();
+      this.canvas.requestRenderAll();
+      this.fitCanvas();
+      this.changed();
       conversation.push({ role: 'assistant', text: 'اكتمل تخطيط التصميم. جارٍ توليد الصورة وإضافتها…' });
       const imageResponse = await fetch('/api/gemini-image', {
         method: 'POST',
@@ -452,9 +457,15 @@ export class App implements AfterViewInit, OnDestroy {
       });
       if (!imageResponse.ok) {
         if (imageResponse.status === 503) throw new Error('خدمة توليد الصور غير مهيأة على الخادم.');
-        if (imageResponse.status === 429) throw new Error('تم تجاوز حد استخدام توليد الصور.');
-        if (imageResponse.status === 504) throw new Error('استغرق توليد الصورة وقتاً طويلاً. أعد المحاولة.');
-        throw new Error(`تعذر توليد صورة التصميم (${imageResponse.status}).`);
+        if (imageResponse.status === 429 || imageResponse.status === 504) {
+          const reason = imageResponse.status === 429 ? 'حصة توليد الصور غير متاحة حالياً' : 'استغرق توليد الصورة وقتاً أطول من المتوقع';
+          conversation.push({ role: 'assistant', text: `اكتمل التصميم وأُضيفت عناصره القابلة للتحرير، لكن ${reason}. أعد المحاولة لاحقاً؛ لا حاجة لإعادة إنشاء التصميم.` });
+          this.toast(`اكتمل التصميم، لكن ${reason}.`);
+          return;
+        }
+        conversation.push({ role: 'assistant', text: `اكتمل التصميم وأُضيفت عناصره القابلة للتحرير، لكن تعذّر توليد الصورة (${imageResponse.status}). أُبقي التصميم على اللوحة.` });
+        this.toast('اكتمل التصميم، لكن تعذّر توليد الصورة.');
+        return;
       }
       const imageResult = await imageResponse.json() as { mimeType?: string; data?: string };
       if (!imageResult.data || !imageResult.mimeType?.startsWith('image/')) throw new Error('لم ترجع خدمة توليد الصور صورة صالحة. أعد المحاولة.');
