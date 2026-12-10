@@ -25,7 +25,7 @@ FabricObject.customProperties = [...new Set([...FabricObject.customProperties, '
           <button class="icon-button" aria-label="إعادة" title="إعادة" (click)="redo()" [disabled]="historyIndex >= history.length - 1">↷</button>
           <span class="divider"></span>
            <select aria-label="مقاس التصميم" (change)="changeSize($event)"><option value="square">منشور مربع · 1080 × 1080</option><option value="portrait">منشور طولي · 1080 × 1350</option><option value="story">قصة · 1080 × 1920</option></select>
-          <button class="export-button" (click)="exportPng()"><span>↓</span> PNG</button><button class="icon-button" title="تصدير SVG" (click)="exportSvg()">SVG</button><button class="icon-button" title="تصدير PDF" (click)="exportPdf()">PDF</button>
+           <button class="export-button" (click)="exportPng()"><span>↓</span> PNG</button><button class="icon-button" title="تصدير PNG بخلفية شفافة" aria-label="تصدير PNG بخلفية شفافة" (click)="exportTransparentPng()">PNG شفاف</button><button class="icon-button" title="تصدير SVG" (click)="exportSvg()">SVG</button><button class="icon-button" title="تصدير PDF" (click)="exportPdf()">PDF</button>
         </div>
       </header>
 
@@ -109,7 +109,7 @@ FabricObject.customProperties = [...new Set([...FabricObject.customProperties, '
           <div class="ai-chat-messages" aria-live="polite">
             @if (!aiConversations[aiMode].length && !aiBusy) { <div class="ai-chat-empty"><span>✧</span><b>{{ aiMode === 'discuss' ? 'لنطوّر فكرتك معاً' : 'ما التصميم الذي في بالك؟' }}</b><p>{{ aiMode === 'discuss' ? 'ابدأ بوصف فكرتك، وسأقترح لك اتجاهات بصرية مناسبة.' : 'اكتب وصفاً وسأحوّله إلى تصميم قابل للتحرير.' }}</p></div> }
             @for (message of aiConversations[aiMode]; track $index) { <div class="ai-message" [class.user-message]="message.role === 'user'"><b>{{ message.role === 'user' ? 'أنت' : aiMode === 'discuss' ? 'المساعد' : 'ملخص التصميم' }}</b><p>{{ message.text }}</p></div> }
-            @if (aiBusy && aiRequestMode === aiMode) { <div class="ai-thinking">جارٍ التفكير…</div> }
+            @if (aiBusy && aiRequestMode === aiMode) { <div class="ai-thinking">{{ aiMode === 'design' ? 'جارٍ إنشاء التصميم والصورة…' : 'جارٍ التفكير…' }}</div> }
           </div>
           <form class="ai-chat-compose" (submit)="$event.preventDefault(); runAIAssistant()">
             <textarea rows="2" aria-label="رسالة للمساعد" [placeholder]="aiMode === 'discuss' ? 'اكتب فكرتك أو سؤالك…' : 'صف التصميم الذي تريد إنشاءه…'" [value]="aiPrompt" (input)="aiPrompt = $any($event.target).value" (keydown)="onAIInputKeydown($event)"></textarea>
@@ -133,10 +133,10 @@ export class App implements AfterViewInit, OnDestroy {
   displayWidth = 464;
   displayHeight = 464;
   saveState = 'حُفظ محلياً';
-  lightMode = localStorage.getItem('la-luna-theme') === 'light';
+  lightMode = typeof localStorage !== 'undefined' && localStorage.getItem('la-luna-theme') === 'light';
   previewMode = false;
-  brandName = localStorage.getItem('la-luna-brand-name') || '';
-  brandColor = localStorage.getItem('la-luna-brand-color') || '#d9b574';
+  brandName = typeof localStorage !== 'undefined' ? localStorage.getItem('la-luna-brand-name') || '' : '';
+  brandColor = typeof localStorage !== 'undefined' ? localStorage.getItem('la-luna-brand-color') || '#d9b574' : '#d9b574';
   private readonly aiDrafts: Record<'discuss' | 'design', string> = { discuss: '', design: '' };
   aiConversations: Record<'discuss' | 'design', { role: 'user' | 'assistant'; text: string }[]> = { discuss: [], design: [] };
   aiMode: 'discuss' | 'design' = 'design';
@@ -351,7 +351,7 @@ export class App implements AfterViewInit, OnDestroy {
     const conversation = this.aiConversations[requestMode];
     conversation.push({ role: 'user', text: prompt });
     this.aiDrafts[requestMode] = '';
-    const timeout = setTimeout(() => controller.abort(new DOMException('انتهت مهلة إنشاء الاقتراح.', 'TimeoutError')), 30_000);
+    const timeout = setTimeout(() => controller.abort(new DOMException('انتهت مهلة إنشاء الاقتراح.', 'TimeoutError')), requestMode === 'design' ? 150_000 : 30_000);
     try {
       const response = await fetch('/api/gemini', {
         method: 'POST',
@@ -375,7 +375,7 @@ export class App implements AfterViewInit, OnDestroy {
         conversation.push({ role: 'assistant', text: raw.trim() });
         return;
       }
-      const design = JSON.parse(raw) as { title?: string; subtitle?: string; kicker?: string; cta?: string; layout?: string; background?: string; foreground?: string; accent?: string };
+      const design = JSON.parse(raw) as { title?: string; subtitle?: string; kicker?: string; cta?: string; layout?: string; background?: string; foreground?: string; accent?: string; imagePrompt?: string };
       const safeColor = (value: string | undefined, fallback: string) => value && /^#[\da-f]{6}$/i.test(value) ? value : fallback;
       const title = typeof design.title === 'string' ? design.title.slice(0, 100) : 'عنوان تصميمك';
       const subtitle = typeof design.subtitle === 'string' ? design.subtitle.slice(0, 140) : '';
@@ -386,6 +386,9 @@ export class App implements AfterViewInit, OnDestroy {
       const accent = safeColor(design.accent, '#d9b574');
       if (controller.signal.aborted) return;
       const centerX = this.width / 2;
+      const imageTop = this.height * 0.69;
+      const imageHeight = this.height * 0.2;
+      const ctaTop = this.height * 0.91;
       this.canvas.clear();
       this.canvas.backgroundColor = background;
       const margin = this.width * 0.09;
@@ -394,7 +397,7 @@ export class App implements AfterViewInit, OnDestroy {
       this.canvas.add(frame, ornament);
       this.setLayer(frame, 'إطار زخرفي', 'frame');
       this.setLayer(ornament, 'زخرفة لونية', 'ornament');
-      const heading = new IText(title, { left: centerX, top: this.height * 0.43, width: this.width * 0.76, originX: 'center', originY: 'center', fontFamily: 'Tajawal', fontSize: Math.min(88, this.width * 0.082), fontWeight: 'bold', fill: foreground, textAlign: 'center', direction: 'rtl', lineHeight: 1.25 });
+      const heading = new IText(title, { left: centerX, top: this.height * 0.34, width: this.width * 0.76, originX: 'center', originY: 'center', fontFamily: 'Tajawal', fontSize: Math.min(88, this.width * 0.082), fontWeight: 'bold', fill: foreground, textAlign: 'center', direction: 'rtl', lineHeight: 1.25 });
       const rule = new Rect({ left: centerX, top: this.height * 0.28, originX: 'center', originY: 'center', width: this.width * 0.18, height: Math.max(6, this.width * 0.006), fill: accent, rx: 3, ry: 3 });
       this.canvas.add(rule, heading);
       this.setLayer(rule, 'خط زخرفي', 'accent');
@@ -405,24 +408,55 @@ export class App implements AfterViewInit, OnDestroy {
         this.setLayer(label, 'عنوان تمهيدي', 'kicker');
       }
       if (subtitle) {
-        const detail = new IText(subtitle, { left: centerX, top: this.height * 0.62, width: this.width * 0.74, originX: 'center', originY: 'center', fontFamily: 'Tajawal', fontSize: Math.min(34, this.width * 0.032), fill: foreground, textAlign: 'center', direction: 'rtl', lineHeight: 1.3 });
+        const detail = new IText(subtitle, { left: centerX, top: this.height * 0.49, width: this.width * 0.74, originX: 'center', originY: 'center', fontFamily: 'Tajawal', fontSize: Math.min(34, this.width * 0.032), fill: foreground, textAlign: 'center', direction: 'rtl', lineHeight: 1.3 });
         this.canvas.add(detail);
         this.setLayer(detail, 'النص التوضيحي', 'body');
       }
       if (cta) {
-        const pill = new Rect({ left: centerX, top: this.height * 0.79, originX: 'center', originY: 'center', width: this.width * 0.38, height: this.height * 0.075, fill: accent, rx: 18, ry: 18 });
-        const action = new IText(cta, { left: centerX, top: this.height * 0.79, originX: 'center', originY: 'center', width: this.width * 0.34, fontFamily: 'Tajawal', fontSize: Math.min(28, this.width * 0.026), fontWeight: 'bold', fill: background, textAlign: 'center', direction: 'rtl' });
+        const pill = new Rect({ left: centerX, top: ctaTop, originX: 'center', originY: 'center', width: this.width * 0.38, height: this.height * 0.075, fill: accent, rx: 18, ry: 18 });
+        const action = new IText(cta, { left: centerX, top: ctaTop, originX: 'center', originY: 'center', width: this.width * 0.34, fontFamily: 'Tajawal', fontSize: Math.min(28, this.width * 0.026), fontWeight: 'bold', fill: background, textAlign: 'center', direction: 'rtl' });
         this.canvas.add(pill, action);
         this.setLayer(pill, 'زر دعوة للإجراء', 'accent');
         this.setLayer(action, 'نص الزر', 'button-text');
+      }
+      let generatedImage = false;
+      try {
+        conversation.push({ role: 'assistant', text: 'اكتملت صياغة التصميم. جارٍ توليد صورة مناسبة وإضافتها…' });
+        const imageResponse = await fetch('/api/gemini-image', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          signal: controller.signal,
+          body: JSON.stringify({ prompt: (design.imagePrompt || prompt).slice(0, 1000) })
+        });
+        if (!imageResponse.ok) {
+          if (imageResponse.status === 503) throw new Error('خدمة توليد الصور غير مهيأة على الخادم.');
+          if (imageResponse.status === 429) throw new Error('تم تجاوز حد استخدام توليد الصور.');
+          if (imageResponse.status === 504) throw new Error('استغرق توليد الصورة وقتاً طويلاً. أُنشئ التصميم النصي ويمكنك المحاولة مجدداً.');
+          throw new Error('تعذر توليد صورة للتصميم.');
+        }
+        const imageResult = await imageResponse.json() as { mimeType?: string; data?: string };
+        if (!imageResult.data || !imageResult.mimeType?.startsWith('image/')) throw new Error('لم ترجع خدمة توليد الصور صورة صالحة.');
+        if (controller.signal.aborted) return;
+        const image = await FabricImage.fromURL(`data:${imageResult.mimeType};base64,${imageResult.data}`);
+        const maxImageWidth = this.width * 0.62;
+        const maxImageHeight = imageHeight;
+        const imageScale = Math.min(maxImageWidth / (image.width || 1), maxImageHeight / (image.height || 1));
+        image.set({ left: centerX, top: imageTop, originX: 'center', originY: 'center', scaleX: imageScale, scaleY: imageScale });
+        image.setCoords();
+        this.canvas.add(image);
+        this.setLayer(image, 'صورة مولّدة للتصميم', 'generated-image');
+        generatedImage = true;
+      } catch (error) {
+        if (controller.signal.aborted) return;
+        conversation.push({ role: 'assistant', text: `تعذر توليد الصورة، لكن التصميم النصي جاهز. ${error instanceof Error ? error.message : ''}`.trim() });
       }
       this.canvas.setActiveObject(heading);
       this.syncSelection();
       this.canvas.requestRenderAll();
       this.fitCanvas();
       this.changed();
-      conversation.push({ role: 'assistant', text: `تخطيط ${design.layout === 'editorial' ? 'تحريري' : 'متوازن'} بألوان متناسقة وتباين واضح. كل عنصر قابل للتحرير.` });
-      this.toast('أُنشئ التصميم بعناصر قابلة للتحريك والتحرير.');
+      conversation.push({ role: 'assistant', text: `تخطيط ${design.layout === 'editorial' ? 'تحريري' : 'متوازن'} بألوان متناسقة وتباين واضح${generatedImage ? '، مع صورة مولّدة مرتبطة بالموضوع' : ''}. العناصر قابلة للتحرير.` });
+      this.toast(generatedImage ? 'أُنشئ التصميم وأُضيفت إليه صورة مناسبة.' : 'أُنشئ التصميم النصي.');
     } catch (error) {
       if (controller.signal.reason?.name === 'TimeoutError') {
         this.toast('استغرق إنشاء الاقتراح وقتاً أطول من المتوقع. جرّب وصفاً أقصر بعد قليل.');
@@ -525,6 +559,7 @@ export class App implements AfterViewInit, OnDestroy {
     this.changed();
   }
   exportPng() { try { this.download(this.canvas.toDataURL({ format: 'png', multiplier: 1 }), 'la-luna-design.png'); } catch { this.toast('تعذر تصدير الصورة. تحقق من مساحة الذاكرة المتاحة.'); } }
+  exportTransparentPng() { const backgroundColor = this.canvas.backgroundColor; const backgrounds = this.canvas.getObjects().filter(object => (object as LaLunaObject).laLunaRole === 'background-gradient'); try { this.canvas.backgroundColor = 'rgba(0,0,0,0)'; for (const object of backgrounds) object.set('visible', false); this.download(this.canvas.toDataURL({ format: 'png', multiplier: 1 }), 'la-luna-design-transparent.png'); } catch { this.toast('تعذر تصدير الصورة. تحقق من مساحة الذاكرة المتاحة.'); } finally { for (const object of backgrounds) object.set('visible', true); this.canvas.backgroundColor = backgroundColor; this.canvas.requestRenderAll(); } }
   exportSvg() { try { const svg = this.canvas.toSVG(); this.download(URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' })), 'la-luna-design.svg'); } catch { this.toast('تعذر تصدير SVG لهذا التصميم.'); } }
   exportPdf() { try { const pdf = new jsPDF({ orientation: this.width >= this.height ? 'landscape' : 'portrait', unit: 'px', format: [this.width, this.height] }); pdf.addImage(this.canvas.toDataURL({ format: 'png', multiplier: 1 }), 'PNG', 0, 0, this.width, this.height); pdf.save('la-luna-design.pdf'); } catch { this.toast('تعذر تصدير PDF.'); } }
   private download(url: string, filename: string) { const anchor = document.createElement('a'); anchor.href = url; anchor.download = filename; anchor.click(); if (url.startsWith('blob:')) setTimeout(() => URL.revokeObjectURL(url), 1000); }

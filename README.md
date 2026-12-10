@@ -25,7 +25,7 @@ npm run build
 npm start
 ```
 
-The server listens on `PORT` (default `3000`) and serves the Angular build along with `/api/gemini`. Deploy this as a Node.js service that supports environment variables and a persistent server process; static-only hosting cannot safely keep the Gemini key private. Protect the Gemini key with API restrictions and usage limits in Google AI Studio/Google Cloud because all visitors share its quota and billing.
+The server listens on `PORT` (default `3000`) and serves the Angular build along with `/api/gemini` for design suggestions and `/api/gemini-image` for generated design artwork. Image generation uses Gemini 2.5 Flash Image and requires that model to be enabled for the configured API key. Deploy this as a Node.js service that supports environment variables and a persistent server process; static-only hosting cannot safely keep the Gemini key private. Protect the Gemini key with API restrictions and usage limits in Google AI Studio/Google Cloud because all visitors share its quota and billing.
 
 ## Code scaffolding
 
