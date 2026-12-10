@@ -32,11 +32,11 @@ describe('App', () => {
 
     app.applyStyle('luxury');
 
-    expect(heading.fontFamily).toBe('Tajawal');
+    expect(heading.fontFamily).toBe('The Year of Handicrafts');
     expect(heading.charSpacing).toBe(0);
     expect(heading.shadow).toBeTruthy();
     expect(heading.fontSize).toBeCloseTo(44.8);
-    expect(body.fontFamily).toBe('Tajawal');
+    expect(body.fontFamily).toBe('The Year of Handicrafts');
     expect(body.charSpacing).toBe(0);
     expect(body.shadow).toBeNull();
 
@@ -82,7 +82,7 @@ describe('App', () => {
   it('does not enlarge a long luxury heading beyond its available width', () => {
     const app = new App();
     const heading = Object.create(IText.prototype) as IText & { laLunaRole: string; laLunaBaseFontSize: number };
-    Object.assign(heading, { laLunaRole: 'heading', fontFamily: 'Tajawal', fontSize: 64, width: 360, textLines: ['a long headline'], charSpacing: 0, shadow: null, laLunaBaseFontSize: 64 });
+    Object.assign(heading, { laLunaRole: 'heading', fontFamily: 'The Year of Handicrafts', fontSize: 64, width: 360, textLines: ['a long headline'], charSpacing: 0, shadow: null, laLunaBaseFontSize: 64 });
     heading.getLineWidth = (() => 500) as IText['getLineWidth'];
     (heading as IText).set = ((values: Record<string, unknown>) => { Object.assign(heading, values); return heading; }) as IText['set'];
     app.canvas = { getObjects: () => [heading], requestRenderAll: () => undefined } as never;
@@ -190,6 +190,22 @@ describe('App', () => {
     expect(objects[0].fill).toBeInstanceOf(Gradient);
     expect((objects[0] as Rect & { laLunaRole: string }).laLunaRole).toBe('background-gradient');
     expect(objects[0].toObject().fill).toMatchObject({ type: 'linear' });
+  });
+
+  it('changes the selected text font without changing its content', () => {
+    const app = new App();
+    const text = Object.create(IText.prototype) as IText & { set(key: string, value: unknown): IText };
+    Object.assign(text, { text: 'نص تجريبي لا يجب أن يختفي', fontFamily: 'The Year of Handicrafts', set(key: string, value: unknown) { Object.assign(this, { [key]: value }); return this; } });
+    app.selected = text;
+    app.canvas = { requestRenderAll: () => undefined } as never;
+    (app as unknown as { syncSelection: () => void }).syncSelection = () => { app.selectedText = text.text; };
+    (app as unknown as { changed: () => void }).changed = () => undefined;
+
+    app.updateFont({ target: { value: 'Kufyan Arabic' } } as unknown as Event);
+
+    expect(text.text).toBe('نص تجريبي لا يجب أن يختفي');
+    expect(text.fontFamily).toBe('Kufyan Arabic');
+    expect(app.selectedText).toBe(text.text);
   });
 
   it('sends the conversation history with the selected discuss mode and keeps it isolated', async () => {
