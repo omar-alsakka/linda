@@ -229,6 +229,21 @@ describe('App', () => {
     fetchMock.mockRestore();
   });
 
+  it('shows a useful assistant message when a discuss request fails', async () => {
+    const app = new App();
+    app.aiMode = 'discuss';
+    app.aiPrompt = 'فكرة لمتجر عطور';
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue({ ok: false, status: 502 } as Response);
+
+    await app.runAIAssistant();
+
+    expect(app.aiConversations.discuss).toHaveLength(2);
+    expect(app.aiConversations.discuss[1].role).toBe('assistant');
+    expect(app.aiConversations.discuss[1].text).toContain('502');
+    expect(app.aiBusy).toBe(false);
+    fetchMock.mockRestore();
+  });
+
   it('exports transparency without changing the canvas background or gradient layer visibility', () => {
     const app = new App();
     const backgroundLayer = { visible: true, set: vi.fn(function (this: { visible: boolean }, key: string, value: boolean) { this[key as 'visible'] = value; }) };
@@ -250,16 +265,18 @@ describe('App', () => {
     expect((app as unknown as { download: ReturnType<typeof vi.fn> }).download).toHaveBeenCalledWith('data:image/png;base64,abc', 'la-luna-design-transparent.png');
   });
 
-  it('keeps the editable text design when generated image service is unavailable', async () => {
+  it('reports an invalid design response without leaving the request busy', async () => {
     const app = new App();
     const objects: object[] = [];
     const canvas = {
       clear: () => { objects.length = 0; },
       add: (...added: object[]) => objects.push(...added),
+      getObjects: () => objects,
       setActiveObject: vi.fn(),
       requestRenderAll: vi.fn()
     };
     app.canvas = canvas as never;
+    (app as unknown as { syncLayers: () => void }).syncLayers = () => undefined;
     app.aiMode = 'design';
     app.aiPrompt = 'إعلان افتتاح مقهى';
     (app as unknown as { changed: () => void }).changed = () => undefined;
@@ -268,21 +285,17 @@ describe('App', () => {
     let toastMessage = '';
     (app as unknown as { toast: (message: string) => void }).toast = message => toastMessage = message;
     const fetchMock = vi.spyOn(globalThis, 'fetch')
-      .mockResolvedValueOnce({ ok: true, json: async () => ({ candidates: [{ content: { parts: [{ text: JSON.stringify({ title: 'افتتاحنا قريباً', subtitle: 'قهوة تحلّي يومكم', background: '#ffffff', foreground: '#222222', accent: '#cc9933', imagePrompt: 'Coffee cup on a cafe table' }) }] } }] }) } as Response)
-      .mockResolvedValueOnce({ ok: false, status: 503 } as Response);
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ candidates: [{ content: { parts: [{ text: 'not valid json' }] } }] }) } as Response);
 
     await app.runAIAssistant();
 
     const designRequest = JSON.parse(String(fetchMock.mock.calls[0][1]?.body));
-    expect(fetchMock).toHaveBeenCalledTimes(2);
-    const imageRequest = JSON.parse(String(fetchMock.mock.calls[1][1]?.body));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(designRequest).toMatchObject({ mode: 'design', messages: [{ role: 'user', text: 'إعلان افتتاح مقهى' }] });
-    expect(imageRequest).toEqual({ prompt: 'Coffee cup on a cafe table' });
-    expect(objects.some(object => object instanceof IText && object.text === 'افتتاحنا قريباً')).toBe(true);
-    expect(objects.some(object => object instanceof Rect && (object as Rect & { laLunaRole?: string }).laLunaRole === 'frame')).toBe(true);
-    expect(app.aiConversations.design.some(message => message.text.includes('التصميم النصي جاهز'))).toBe(true);
+    expect(app.aiConversations.design.some(message => message.text.includes('تعذر تجهيز بيانات التصميم'))).toBe(true);
     expect(app.aiConversations.discuss).toEqual([]);
-    expect(toastMessage).toContain('أُنشئ التصميم النصي');
+    expect(toastMessage).toContain('تعذر تجهيز بيانات التصميم');
+    expect(app.aiBusy).toBe(false);
     fetchMock.mockRestore();
   });
 });

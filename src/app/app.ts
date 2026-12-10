@@ -341,6 +341,7 @@ export class App implements AfterViewInit, OnDestroy {
   setAIMode(mode: 'discuss' | 'design') { this.aiMode = mode; }
   onAIInputKeydown(event: KeyboardEvent) { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); this.runAIAssistant(); } }
   async runAIAssistant() {
+    if (this.aiBusy) return;
     const requestMode = this.aiMode;
     const prompt = this.aiPrompt.trim();
     if (!prompt) { this.toast('اكتب وصفاً أو سؤالاً للمساعد أولاً.'); return; }
@@ -351,7 +352,7 @@ export class App implements AfterViewInit, OnDestroy {
     const conversation = this.aiConversations[requestMode];
     conversation.push({ role: 'user', text: prompt });
     this.aiDrafts[requestMode] = '';
-    const timeout = setTimeout(() => controller.abort(new DOMException('انتهت مهلة إنشاء الاقتراح.', 'TimeoutError')), requestMode === 'design' ? 150_000 : 30_000);
+    const timeout = setTimeout(() => controller.abort(new DOMException('انتهت مهلة إنشاء الاقتراح.', 'TimeoutError')), requestMode === 'design' ? 150_000 : 65_000);
     try {
       const response = await fetch('/api/gemini', {
         method: 'POST',
@@ -375,7 +376,12 @@ export class App implements AfterViewInit, OnDestroy {
         conversation.push({ role: 'assistant', text: raw.trim() });
         return;
       }
-      const design = JSON.parse(raw) as { title?: string; subtitle?: string; kicker?: string; cta?: string; layout?: string; background?: string; foreground?: string; accent?: string; imagePrompt?: string };
+      let design: { title?: string; subtitle?: string; kicker?: string; cta?: string; layout?: string; background?: string; foreground?: string; accent?: string; imagePrompt?: string };
+      try {
+        design = JSON.parse(raw);
+      } catch {
+        throw new Error('تعذر تجهيز بيانات التصميم. أعد المحاولة بوصف أبسط.');
+      }
       const safeColor = (value: string | undefined, fallback: string) => value && /^#[\da-f]{6}$/i.test(value) ? value : fallback;
       const title = typeof design.title === 'string' ? design.title.slice(0, 100) : 'عنوان تصميمك';
       const subtitle = typeof design.subtitle === 'string' ? design.subtitle.slice(0, 140) : '';
@@ -419,51 +425,48 @@ export class App implements AfterViewInit, OnDestroy {
         this.setLayer(pill, 'زر دعوة للإجراء', 'accent');
         this.setLayer(action, 'نص الزر', 'button-text');
       }
-      let generatedImage = false;
-      try {
-        conversation.push({ role: 'assistant', text: 'اكتملت صياغة التصميم. جارٍ توليد صورة مناسبة وإضافتها…' });
-        const imageResponse = await fetch('/api/gemini-image', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          signal: controller.signal,
-          body: JSON.stringify({ prompt: (design.imagePrompt || prompt).slice(0, 1000) })
-        });
-        if (!imageResponse.ok) {
-          if (imageResponse.status === 503) throw new Error('خدمة توليد الصور غير مهيأة على الخادم.');
-          if (imageResponse.status === 429) throw new Error('تم تجاوز حد استخدام توليد الصور.');
-          if (imageResponse.status === 504) throw new Error('استغرق توليد الصورة وقتاً طويلاً. أُنشئ التصميم النصي ويمكنك المحاولة مجدداً.');
-          throw new Error('تعذر توليد صورة للتصميم.');
-        }
-        const imageResult = await imageResponse.json() as { mimeType?: string; data?: string };
-        if (!imageResult.data || !imageResult.mimeType?.startsWith('image/')) throw new Error('لم ترجع خدمة توليد الصور صورة صالحة.');
-        if (controller.signal.aborted) return;
-        const image = await FabricImage.fromURL(`data:${imageResult.mimeType};base64,${imageResult.data}`);
-        const maxImageWidth = this.width * 0.62;
-        const maxImageHeight = imageHeight;
-        const imageScale = Math.min(maxImageWidth / (image.width || 1), maxImageHeight / (image.height || 1));
-        image.set({ left: centerX, top: imageTop, originX: 'center', originY: 'center', scaleX: imageScale, scaleY: imageScale });
-        image.setCoords();
-        this.canvas.add(image);
-        this.setLayer(image, 'صورة مولّدة للتصميم', 'generated-image');
-        generatedImage = true;
-      } catch (error) {
-        if (controller.signal.aborted) return;
-        conversation.push({ role: 'assistant', text: `تعذر توليد الصورة، لكن التصميم النصي جاهز. ${error instanceof Error ? error.message : ''}`.trim() });
+      conversation.push({ role: 'assistant', text: 'اكتمل تخطيط التصميم. جارٍ توليد الصورة وإضافتها…' });
+      const imageResponse = await fetch('/api/gemini-image', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
+        body: JSON.stringify({ prompt: (design.imagePrompt || `${prompt}. Create a polished, high-quality visual for this social media design; no text, letters, logos, borders, or poster layout.`).slice(0, 1000) })
+      });
+      if (!imageResponse.ok) {
+        if (imageResponse.status === 503) throw new Error('خدمة توليد الصور غير مهيأة على الخادم.');
+        if (imageResponse.status === 429) throw new Error('تم تجاوز حد استخدام توليد الصور.');
+        if (imageResponse.status === 504) throw new Error('استغرق توليد الصورة وقتاً طويلاً. أعد المحاولة.');
+        throw new Error(`تعذر توليد صورة التصميم (${imageResponse.status}).`);
       }
+      const imageResult = await imageResponse.json() as { mimeType?: string; data?: string };
+      if (!imageResult.data || !imageResult.mimeType?.startsWith('image/')) throw new Error('لم ترجع خدمة توليد الصور صورة صالحة. أعد المحاولة.');
+      if (controller.signal.aborted) return;
+      const image = await FabricImage.fromURL(`data:${imageResult.mimeType};base64,${imageResult.data}`);
+      const maxImageWidth = this.width * 0.62;
+      const maxImageHeight = imageHeight;
+      const imageScale = Math.min(maxImageWidth / (image.width || 1), maxImageHeight / (image.height || 1));
+      image.set({ left: centerX, top: imageTop, originX: 'center', originY: 'center', scaleX: imageScale, scaleY: imageScale });
+      image.setCoords();
+      this.canvas.add(image);
+      this.setLayer(image, 'صورة مولّدة للتصميم', 'generated-image');
       this.canvas.setActiveObject(heading);
       this.syncSelection();
       this.canvas.requestRenderAll();
       this.fitCanvas();
       this.changed();
-      conversation.push({ role: 'assistant', text: `تخطيط ${design.layout === 'editorial' ? 'تحريري' : 'متوازن'} بألوان متناسقة وتباين واضح${generatedImage ? '، مع صورة مولّدة مرتبطة بالموضوع' : ''}. العناصر قابلة للتحرير.` });
-      this.toast(generatedImage ? 'أُنشئ التصميم وأُضيفت إليه صورة مناسبة.' : 'أُنشئ التصميم النصي.');
+      conversation.push({ role: 'assistant', text: `أُنشئ التصميم ${design.layout === 'editorial' ? 'بتخطيط تحريري' : 'بتخطيط متوازن'} وأُضيفت إليه صورة مولّدة مرتبطة بالموضوع. العناصر قابلة للتحرير.` });
+      this.toast('أُنشئ التصميم وأُضيفت إليه الصورة.');
     } catch (error) {
       if (controller.signal.reason?.name === 'TimeoutError') {
-        this.toast('استغرق إنشاء الاقتراح وقتاً أطول من المتوقع. جرّب وصفاً أقصر بعد قليل.');
+        const message = requestMode === 'design' ? 'تأخر إنشاء التصميم أو الصورة وانتهت المهلة. أعد المحاولة بعد قليل.' : 'تأخر رد المساعد وانتهت مهلة الانتظار. أعد إرسال رسالتك بعد قليل.';
+        conversation.push({ role: 'assistant', text: message });
+        this.toast(message);
         return;
       }
       if (controller.signal.aborted) return;
-      this.toast(error instanceof Error ? error.message : 'تعذر إنشاء التصميم. تحقق من اتصال الإنترنت.');
+      const message = error instanceof Error ? error.message : 'تعذر الاتصال بالمساعد. تحقق من اتصال الإنترنت ثم أعد المحاولة.';
+      conversation.push({ role: 'assistant', text: message });
+      this.toast(message);
     } finally { clearTimeout(timeout); if (this.aiAbortController === controller) { this.aiAbortController = undefined; this.aiRequestMode = undefined; this.aiBusy = false; } }
   }
   cancelAIGeneration() { this.aiAbortController?.abort(); this.aiAbortController = undefined; this.aiBusy = false; this.toast('تم إلغاء إنشاء الاقتراح.'); }
