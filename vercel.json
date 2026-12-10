@@ -1,0 +1,11 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "angular",
+  "buildCommand": "npm run build",
+  "outputDirectory": "dist/la-luna-editor/browser",
+  "functions": {
+    "api/*.js": {
+      "maxDuration": 120
+    }
+  }
+}
