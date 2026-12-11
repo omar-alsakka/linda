@@ -379,7 +379,7 @@ export class App implements AfterViewInit, OnDestroy {
         headers: { 'Content-Type': 'application/json' },
         signal: controller.signal,
         body: JSON.stringify({
-          messages: conversation.slice(requestMode === 'discuss' ? -7 : -19).map(message => ({ role: message.role === 'assistant' ? 'model' : 'user', text: message.text })),
+          messages: conversation.slice(requestMode === 'discuss' ? -7 : -19).map(message => ({ role: message.role === 'assistant' ? 'model' : 'user', text: requestMode === 'discuss' ? message.text.slice(0, 1000) : message.text })),
           mode: requestMode
         })
       });
@@ -394,7 +394,6 @@ export class App implements AfterViewInit, OnDestroy {
       if (!raw) throw new Error('لم ترجع خدمة AI اقتراحاً صالحاً.');
       if (requestMode === 'discuss') {
         conversation.push({ role: 'assistant', text: raw.trim() });
-        this.changeDetector?.markForCheck();
         return;
       }
       let design: { title?: string; subtitle?: string; kicker?: string; cta?: string; layout?: string; background?: string; foreground?: string; accent?: string; imagePrompt?: string };
@@ -502,7 +501,7 @@ export class App implements AfterViewInit, OnDestroy {
       const message = error instanceof Error ? error.message : 'تعذر الاتصال بالمساعد. تحقق من اتصال الإنترنت ثم أعد المحاولة.';
       conversation.push({ role: 'assistant', text: message });
       this.toast(message);
-    } finally { clearTimeout(timeout); if (this.aiAbortController === controller) { this.aiAbortController = undefined; this.aiRequestMode = undefined; this.aiBusy = false; } if (requestMode === 'discuss') this.changeDetector?.markForCheck(); }
+    } finally { clearTimeout(timeout); if (this.aiAbortController === controller) { this.aiAbortController = undefined; this.aiRequestMode = undefined; this.aiBusy = false; } if (requestMode === 'discuss') this.changeDetector?.detectChanges(); }
   }
   cancelAIGeneration() { this.aiAbortController?.abort(); this.aiAbortController = undefined; this.aiBusy = false; this.toast('تم إلغاء إنشاء الاقتراح.'); }
   fitSelectedImage() { if (!(this.selected instanceof FabricImage)) return; const scale = Math.max(this.width / (this.selected.width || 1), this.height / (this.selected.height || 1)); this.selected.set({ left: (this.width - (this.selected.width || 1) * scale) / 2, top: (this.height - (this.selected.height || 1) * scale) / 2, scaleX: scale, scaleY: scale }); this.selected.setCoords(); this.canvas.requestRenderAll(); this.changed(); }

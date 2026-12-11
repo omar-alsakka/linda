@@ -1,5 +1,23 @@
 import { App } from './app';
+import { TestBed } from '@angular/core/testing';
 import { Gradient, IText, Line, Rect, Shadow } from 'fabric';
+
+vi.mock('fabric', async importOriginal => {
+  const actual = await importOriginal<Record<string, unknown>>();
+  return {
+    ...actual,
+    Canvas: class {
+      on() { return this; }
+      off() { return this; }
+      setDimensions() { return this; }
+      requestRenderAll() { return this; }
+      renderAll() { return this; }
+      dispose() { return this; }
+      getObjects() { return []; }
+      toJSON() { return '{}'; }
+    }
+  };
+});
 
 describe('App', () => {
   it('starts with the square social post dimensions', () => {
@@ -214,8 +232,8 @@ describe('App', () => {
 
   it('sends the conversation history with the selected discuss mode and keeps it isolated', async () => {
     const app = new App();
-    const markForCheck = vi.fn();
-    (app as unknown as { changeDetector: { markForCheck: () => void } }).changeDetector = { markForCheck };
+    const detectChanges = vi.fn();
+    (app as unknown as { changeDetector: { detectChanges: () => void } }).changeDetector = { detectChanges };
     app.aiMode = 'discuss';
     app.aiPrompt = 'اقترح ألواناً لمقهى';
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue({
@@ -232,8 +250,63 @@ describe('App', () => {
     expect(app.aiConversations.discuss.map(message => message.role)).toEqual(['user', 'assistant']);
     expect(app.aiConversations.discuss[1].text).toContain('البني الدافئ');
     expect(app.aiConversations.design).toEqual([]);
-    expect(markForCheck).toHaveBeenCalled();
+    expect(detectChanges).toHaveBeenCalled();
     fetchMock.mockRestore();
+  });
+
+  it('truncates long discussion history so follow-up requests stay valid for the server', async () => {
+    const app = new App();
+    app.aiMode = 'discuss';
+    app.aiPrompt = 'سؤال جديد';
+    app.aiConversations.discuss = [
+      { role: 'user', text: 'اقترح ألواناً لمقهى' },
+      { role: 'assistant', text: 'ر'.repeat(2500) },
+      { role: 'user', text: 'سؤال ثانٍ' },
+      { role: 'assistant', text: 'ر'.repeat(1200) }
+    ];
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+      ok: true,
+      json: async () => ({ candidates: [{ content: { parts: [{ text: 'تم' }] } }] })
+    } as Response);
+
+    await app.runAIAssistant();
+
+    const body = JSON.parse(String(fetchMock.mock.calls[0][1]?.body));
+    expect(body.messages).toHaveLength(5);
+    expect(body.messages.every((message: { text: string }) => message.text.length <= 1000)).toBe(true);
+    expect(body.messages[1].text).toHaveLength(1000);
+    expect(body.messages[3].text).toHaveLength(1000);
+    expect(body.messages.at(-1)).toMatchObject({ role: 'user', text: 'سؤال جديد' });
+    fetchMock.mockRestore();
+  });
+
+  it('renders discussion replies in the chat without waiting for another interaction', async () => {
+    const fixture = TestBed.createComponent(App);
+    const app = fixture.componentInstance;
+    (app as unknown as { loadArabicFonts: () => Promise<void> }).loadArabicFonts = () => Promise.resolve();
+    const ResizeObserverStub = class { observe() {} unobserve() {} disconnect() {} };
+    const originalResizeObserver = globalThis.ResizeObserver;
+    globalThis.ResizeObserver = ResizeObserverStub as unknown as typeof ResizeObserver;
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+      ok: true,
+      json: async () => ({ candidates: [{ content: { parts: [{ text: 'جرّب البني الدافئ مع كريمي فاتح.' }] } }] })
+    } as Response);
+    try {
+      app.assistantOpen = true;
+      app.aiMode = 'discuss';
+      app.aiPrompt = 'اقترح ألواناً لمقهى';
+      fixture.detectChanges();
+
+      expect(fixture.nativeElement.textContent).not.toContain('البني الدافئ');
+
+      await app.runAIAssistant();
+
+      expect(app.aiConversations.discuss.at(-1)?.text).toContain('البني الدافئ');
+      expect(fixture.nativeElement.textContent).toContain('جرّب البني الدافئ مع كريمي فاتح.');
+    } finally {
+      fetchMock.mockRestore();
+      globalThis.ResizeObserver = originalResizeObserver;
+    }
   });
 
   it('limits discuss history to recent turns and recovers after a timed-out request', async () => {

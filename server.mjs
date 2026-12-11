@@ -32,7 +32,7 @@ async function gemini(request, response) {
   let raw = '';
   for await (const chunk of request) {
     raw += chunk;
-    if (raw.length > 4096) return send(response, 413, JSON.stringify({ error: 'Request too large' }));
+    if (raw.length > 65536) return send(response, 413, JSON.stringify({ error: 'Request too large' }));
   }
 
   let body;
@@ -96,7 +96,7 @@ async function geminiImage(request, response) {
   let raw = '';
   for await (const chunk of request) {
     raw += chunk;
-    if (raw.length > 4096) return send(response, 413, JSON.stringify({ error: 'Request too large' }));
+    if (raw.length > 65536) return send(response, 413, JSON.stringify({ error: 'Request too large' }));
   }
 
   let body;
