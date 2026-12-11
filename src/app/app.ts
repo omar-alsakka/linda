@@ -360,6 +360,7 @@ export class App implements AfterViewInit, OnDestroy {
   onAIInputKeydown(event: KeyboardEvent) { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); this.runAIAssistant(); } }
   async runAIAssistant() {
     if (this.aiBusy) return;
+    this.aiAbortController?.abort();
     const requestMode = this.aiMode;
     const prompt = this.aiPrompt.trim();
     if (!prompt) { this.toast('اكتب وصفاً أو سؤالاً للمساعد أولاً.'); return; }
@@ -448,7 +449,10 @@ export class App implements AfterViewInit, OnDestroy {
       this.canvas.requestRenderAll();
       this.fitCanvas();
       this.changed();
-      conversation.push({ role: 'assistant', text: 'اكتمل تخطيط التصميم. جارٍ توليد الصورة وإضافتها…' });
+      const designStatus = { role: 'assistant' as const, text: 'اكتمل التصميم وأُضيفت عناصره القابلة للتحرير. يمكنك متابعة العمل الآن، وسأضيف الصورة الاختيارية عند جاهزيتها.' };
+      conversation.push(designStatus);
+      this.aiBusy = false;
+      this.aiRequestMode = undefined;
       const imageResponse = await fetch('/api/gemini-image', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -483,7 +487,7 @@ export class App implements AfterViewInit, OnDestroy {
       this.canvas.requestRenderAll();
       this.fitCanvas();
       this.changed();
-      conversation.push({ role: 'assistant', text: `أُنشئ التصميم ${design.layout === 'editorial' ? 'بتخطيط تحريري' : 'بتخطيط متوازن'} وأُضيفت إليه صورة مولّدة مرتبطة بالموضوع. العناصر قابلة للتحرير.` });
+      designStatus.text = `اكتمل التصميم ${design.layout === 'editorial' ? 'بتخطيط تحريري' : 'بتخطيط متوازن'} وأُضيفت إليه صورة مولّدة مرتبطة بالموضوع. العناصر قابلة للتحرير.`;
       this.toast('أُنشئ التصميم وأُضيفت إليه الصورة.');
     } catch (error) {
       if (controller.signal.reason?.name === 'TimeoutError') {
