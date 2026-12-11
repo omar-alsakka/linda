@@ -214,6 +214,8 @@ describe('App', () => {
 
   it('sends the conversation history with the selected discuss mode and keeps it isolated', async () => {
     const app = new App();
+    const markForCheck = vi.fn();
+    (app as unknown as { changeDetector: { markForCheck: () => void } }).changeDetector = { markForCheck };
     app.aiMode = 'discuss';
     app.aiPrompt = 'اقترح ألواناً لمقهى';
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue({
@@ -230,6 +232,7 @@ describe('App', () => {
     expect(app.aiConversations.discuss.map(message => message.role)).toEqual(['user', 'assistant']);
     expect(app.aiConversations.discuss[1].text).toContain('البني الدافئ');
     expect(app.aiConversations.design).toEqual([]);
+    expect(markForCheck).toHaveBeenCalled();
     fetchMock.mockRestore();
   });
 

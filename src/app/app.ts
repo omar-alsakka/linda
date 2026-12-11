@@ -1,4 +1,4 @@
-import { AfterViewInit, Component, ElementRef, OnDestroy, ViewChild } from '@angular/core';
+import { AfterViewInit, ChangeDetectorRef, Component, ElementRef, OnDestroy, Optional, ViewChild } from '@angular/core';
 import { ActiveSelection, Canvas, Circle, FabricImage, FabricObject, Gradient, Group, IText, Line, PencilBrush, Point, Rect, Shadow, Triangle, filters, loadSVGFromString, util } from 'fabric';
 import { openDB, IDBPDatabase } from 'idb';
 import { jsPDF } from 'jspdf';
@@ -136,6 +136,7 @@ FabricObject.customProperties = [...new Set([...FabricObject.customProperties, '
   `,
 })
 export class App implements AfterViewInit, OnDestroy {
+  constructor(@Optional() private readonly changeDetector?: ChangeDetectorRef) {}
   @ViewChild('canvasEl') canvasEl!: ElementRef<HTMLCanvasElement>;
   @ViewChild('canvasArea') canvasArea!: ElementRef<HTMLElement>;
   canvas!: Canvas;
@@ -393,6 +394,7 @@ export class App implements AfterViewInit, OnDestroy {
       if (!raw) throw new Error('لم ترجع خدمة AI اقتراحاً صالحاً.');
       if (requestMode === 'discuss') {
         conversation.push({ role: 'assistant', text: raw.trim() });
+        this.changeDetector?.markForCheck();
         return;
       }
       let design: { title?: string; subtitle?: string; kicker?: string; cta?: string; layout?: string; background?: string; foreground?: string; accent?: string; imagePrompt?: string };
@@ -500,7 +502,7 @@ export class App implements AfterViewInit, OnDestroy {
       const message = error instanceof Error ? error.message : 'تعذر الاتصال بالمساعد. تحقق من اتصال الإنترنت ثم أعد المحاولة.';
       conversation.push({ role: 'assistant', text: message });
       this.toast(message);
-    } finally { clearTimeout(timeout); if (this.aiAbortController === controller) { this.aiAbortController = undefined; this.aiRequestMode = undefined; this.aiBusy = false; } }
+    } finally { clearTimeout(timeout); if (this.aiAbortController === controller) { this.aiAbortController = undefined; this.aiRequestMode = undefined; this.aiBusy = false; } if (requestMode === 'discuss') this.changeDetector?.markForCheck(); }
   }
   cancelAIGeneration() { this.aiAbortController?.abort(); this.aiAbortController = undefined; this.aiBusy = false; this.toast('تم إلغاء إنشاء الاقتراح.'); }
   fitSelectedImage() { if (!(this.selected instanceof FabricImage)) return; const scale = Math.max(this.width / (this.selected.width || 1), this.height / (this.selected.height || 1)); this.selected.set({ left: (this.width - (this.selected.width || 1) * scale) / 2, top: (this.height - (this.selected.height || 1) * scale) / 2, scaleX: scale, scaleY: scale }); this.selected.setCoords(); this.canvas.requestRenderAll(); this.changed(); }
