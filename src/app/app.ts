@@ -16,7 +16,7 @@ FabricObject.customProperties = [...new Set([...FabricObject.customProperties, '
   template: `
     <main class="app-shell" dir="rtl">
       <header class="topbar">
-        <div class="brand"><div class="brand-mark">L</div><div><strong>Linda</strong><small>استوديو التصميم</small></div></div>
+        <div class="brand"><div class="brand-mark">L</div><div><strong>Linda</strong><small>استوديو التصميم</small></div><button class="whats-new-trigger" (click)="openWhatsNew()" aria-haspopup="dialog">شو الجديد؟ <span>✦</span></button></div>
         <div class="project-name"><span class="status-dot"></span><span>تصميم بدون عنوان</span><span class="save-state">{{ saveState }}</span></div>
         <div class="top-actions">
           <button class="assistant-toggle" [class.active]="assistantOpen" (click)="assistantOpen = !assistantOpen" [attr.aria-expanded]="assistantOpen" aria-controls="ai-assistant-panel"><span>✦</span> المساعد الذكي</button>
@@ -175,7 +175,7 @@ export class App implements AfterViewInit, OnDestroy {
   brandKitColor = '#d9b574';
   brandKitLogo = '';
   brandKits: BrandKit[] = this.readBrandKits();
-  whatsNewOpen = typeof localStorage !== 'undefined' && localStorage.getItem('la-luna-whats-new') !== 'social-tools-2026-12';
+  whatsNewOpen = false;
   safeAreaVisible = false;
   safeAreaKind: 'story' | 'feed' = 'feed';
   private readonly aiDrafts: Record<'discuss' | 'design', string> = { discuss: '', design: '' };
@@ -327,7 +327,8 @@ export class App implements AfterViewInit, OnDestroy {
     this.canvas.add(rule, titleObject, subObject); this.setLayer(rule, 'خط زخرفي', 'accent'); this.setLayer(titleObject, 'عنوان القالب', 'heading'); this.setLayer(subObject, 'نص توضيحي', 'body'); this.canvas.setActiveObject(titleObject); this.syncSelection(); this.canvas.requestRenderAll(); this.fitCanvas(); this.changed(); select.value = '';
   }
   toggleTheme() { this.lightMode = !this.lightMode; document.documentElement.classList.toggle('light-theme', this.lightMode); localStorage.setItem('la-luna-theme', this.lightMode ? 'light' : 'dark'); }
-  dismissWhatsNew() { this.whatsNewOpen = false; localStorage.setItem('la-luna-whats-new', 'social-tools-2026-12'); }
+  openWhatsNew() { this.whatsNewOpen = true; }
+  dismissWhatsNew() { this.whatsNewOpen = false; }
   applyPalette(palette: string) { const colors: Record<string, [string, string, string]> = { luna: ['#050505', '#ffffff', '#ffd629'], citrus: ['#ffd629', '#050505', '#f47755'], sand: ['#f2e7d5', '#292722', '#d9b574'], rose: ['#f3d9ce', '#6f302b', '#d9a51f'], olive: ['#e7e2d2', '#26392f', '#a66f54'], night: ['#232522', '#fffaf1', '#d9b574'] }; const [background, foreground, accent] = colors[palette] || colors['sand']; this.customBackground = background; this.customAccent = accent; this.applyColors(background, foreground, accent); }
   applyCustomPalette() { const background = this.customBackground; const accent = this.customAccent; this.applyColors(background, this.getReadableTextColor(background), accent); }
   private applyColors(background: string, foreground: string, accent: string) {
