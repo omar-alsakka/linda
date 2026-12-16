@@ -137,6 +137,21 @@ FabricObject.customProperties = [...new Set([...FabricObject.customProperties, '
           @if (aiBusy) { <button class="ai-cancel" (click)="cancelAIGeneration()">إلغاء الطلب</button> }
         </section>
       }
+      @if (whatsNewOpen) {
+        <div class="whats-new-backdrop" role="presentation">
+          <section class="whats-new-dialog" role="dialog" aria-modal="true" aria-labelledby="whats-new-title" dir="rtl">
+            <header><span class="whats-new-mark">✦</span><div><h2 id="whats-new-title">شو الجديد؟</h2><p>أضفنا أدوات جديدة لتسهيل تجهيز تصاميمك ومشاركتها.</p></div><button class="ai-close" aria-label="إغلاق" (click)="dismissWhatsNew()">×</button></header>
+            <ul>
+              <li><b>مقاسات المنصات</b><span>اختاري مقاس منشور أو ستوري، ويتناسب التصميم معه تلقائياً.</span></li>
+              <li><b>هويات العملاء</b><span>احفظي اسم العميل ولونه وشعاره على جهازك لاستخدامهم لاحقاً.</span></li>
+              <li><b>المنطقة الآمنة</b><span>أظهري حدوداً إرشادية لتجنّب وضع المحتوى قرب أطراف المنشور.</span></li>
+              <li><b>تصدير دفعة واحدة</b><span>نزّلي نسخاً بأربعة مقاسات شائعة مع الحفاظ على تصميمك الأصلي.</span></li>
+              <li><b>مشاركة للمعاينة</b><span>أرسلي صورة PNG لصديقك أو عميلك حتى يعطيك رأيه.</span></li>
+            </ul>
+            <button class="whats-new-dismiss" (click)="dismissWhatsNew()">تمام، ابدأ التصميم</button>
+          </section>
+        </div>
+      }
       @if (notice) {<div class="toast" role="status">{{ notice }}</div>}
     </main>
   `,
@@ -160,6 +175,7 @@ export class App implements AfterViewInit, OnDestroy {
   brandKitColor = '#d9b574';
   brandKitLogo = '';
   brandKits: BrandKit[] = this.readBrandKits();
+  whatsNewOpen = typeof localStorage !== 'undefined' && localStorage.getItem('la-luna-whats-new') !== 'social-tools-2026-12';
   safeAreaVisible = false;
   safeAreaKind: 'story' | 'feed' = 'feed';
   private readonly aiDrafts: Record<'discuss' | 'design', string> = { discuss: '', design: '' };
@@ -311,6 +327,7 @@ export class App implements AfterViewInit, OnDestroy {
     this.canvas.add(rule, titleObject, subObject); this.setLayer(rule, 'خط زخرفي', 'accent'); this.setLayer(titleObject, 'عنوان القالب', 'heading'); this.setLayer(subObject, 'نص توضيحي', 'body'); this.canvas.setActiveObject(titleObject); this.syncSelection(); this.canvas.requestRenderAll(); this.fitCanvas(); this.changed(); select.value = '';
   }
   toggleTheme() { this.lightMode = !this.lightMode; document.documentElement.classList.toggle('light-theme', this.lightMode); localStorage.setItem('la-luna-theme', this.lightMode ? 'light' : 'dark'); }
+  dismissWhatsNew() { this.whatsNewOpen = false; localStorage.setItem('la-luna-whats-new', 'social-tools-2026-12'); }
   applyPalette(palette: string) { const colors: Record<string, [string, string, string]> = { luna: ['#050505', '#ffffff', '#ffd629'], citrus: ['#ffd629', '#050505', '#f47755'], sand: ['#f2e7d5', '#292722', '#d9b574'], rose: ['#f3d9ce', '#6f302b', '#d9a51f'], olive: ['#e7e2d2', '#26392f', '#a66f54'], night: ['#232522', '#fffaf1', '#d9b574'] }; const [background, foreground, accent] = colors[palette] || colors['sand']; this.customBackground = background; this.customAccent = accent; this.applyColors(background, foreground, accent); }
   applyCustomPalette() { const background = this.customBackground; const accent = this.customAccent; this.applyColors(background, this.getReadableTextColor(background), accent); }
   private applyColors(background: string, foreground: string, accent: string) {
